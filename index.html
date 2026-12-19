@@ -29,9 +29,11 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 #status{flex:1;display:flex;align-items:center;gap:6px;font-size:14px;overflow:hidden;white-space:nowrap}
 #status b{color:var(--acc)}
 #gear{flex:0 0 52px;font-size:20px}
+#hrb{flex:0 0 auto;min-width:64px;font-size:16px;padding:0 10px}
+#hrb.lo{background:var(--walk);color:#001a33}#hrb.in{background:var(--acc);color:#002a17}#hrb.hi{background:var(--run);color:#1c0f00}#hrb.cap{background:var(--red);color:#fff}
 #warn{display:none;background:var(--red);color:#fff;padding:6px 10px;border-radius:10px;font-size:14px;flex:0 0 auto}
 </style>
-<div id="top"><button id="conn">เชื่อมต่อลู่วิ่ง</button><div id="status" hidden><b>●</b><span id="dname">-</span>·<span id="state">-</span></div><button id="gear" aria-label="เมนู">⚙</button></div>
+<div id="top"><button id="conn">เชื่อมต่อลู่วิ่ง</button><div id="status" hidden><b>●</b><span id="dname">-</span>·<span id="state">-</span></div><button id="hrb" aria-label="ชีพจร">♥ ต่อ</button><button id="gear" aria-label="เมนู">⚙</button></div>
 <div id="warn" role="alert"></div>
 
 <style>
@@ -100,9 +102,9 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div class="shd"><b>เมนู</b><button id="close" style="padding:0 18px">ปิด ✕</button></div>
 <h2>ความเร็วในโปรแกรม (กม./ชม.)</h2>
 <div class="row g3">
-<div><label for="vwf">เดินเร็ว</label><input id="vwf" type="number" min="1" max="10" step="0.5" value="5"></div>
-<div><label for="vw">เดินพัก</label><input id="vw" type="number" min="1" max="10" step="0.5" value="4.5"></div>
-<div><label for="vr">วิ่ง</label><input id="vr" type="number" min="1" max="10" step="0.5" value="6.5"></div>
+<div><label for="vwf">เดินเร็ว</label><input id="vwf" type="number" min="1" max="15" step="0.5" value="5"></div>
+<div><label for="vw">เดินพัก</label><input id="vw" type="number" min="1" max="15" step="0.5" value="4.5"></div>
+<div><label for="vr">วิ่ง</label><input id="vr" type="number" min="1" max="15" step="0.5" value="6.5"></div>
 </div>
 <h2>โปรแกรมที่เลือก</h2>
 <div id="pname" style="font-size:14px"></div>
@@ -115,10 +117,25 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 </div>
 <div class="row" id="walkdur" hidden style="margin-top:6px"><div><label for="wd">เวลาเดินเร็ว (นาที)</label><input id="wd" type="number" min="5" max="90" step="5" value="30"></div></div>
 <div id="pinfo"></div>
+<h2>คุมชีพจร (โปรแกรมลดน้ำหนัก)</h2>
+<div class="row g3">
+<div><label for="age">อายุ (ปี)</label><input id="age" type="number" min="15" max="90" step="1" value="40"></div>
+<div><label for="hmax">ชีพจรสูงสุด</label><input id="hmax" type="number" min="100" max="220" step="1" placeholder="อัตโนมัติ"></div>
+<div><label for="hdur">ช่วงหลัก (นาที)</label><input id="hdur" type="number" min="10" max="90" step="5" value="40"></div>
+<div><label for="zlo">โซนต่ำ (%)</label><input id="zlo" type="number" min="50" max="90" step="1" value="64"></div>
+<div><label for="zhi">โซนสูง (%)</label><input id="zhi" type="number" min="55" max="95" step="1" value="76"></div>
+<div><label for="zcap">ลดทันทีที่ (%)</label><input id="zcap" type="number" min="70" max="95" step="1" value="85"></div>
+<div><label for="hmode">คุมด้วย</label><select id="hmode"><option value="speed">ความเร็ว</option><option value="incline">ความชัน</option></select></div>
+<div><label for="hsmin">ความเร็วต่ำสุด</label><input id="hsmin" type="number" min="1" max="15" step="0.5" value="4"></div>
+<div><label for="hsmax">ความเร็วสูงสุด</label><input id="hsmax" type="number" min="1" max="15" step="0.5" value="8"></div>
+<div><label for="himax">ความชันสูงสุด</label><input id="himax" type="number" min="0" max="15" step="1" value="10"></div>
+</div>
+<div id="zinfo" style="font-size:13px;color:var(--mut);margin-top:6px"></div>
+<div class="row" style="margin-top:6px"><button id="hrconn">♥ เชื่อมต่อสายคาดอก</button></div>
 <h2>ประวัติ</h2>
 <div id="hist">ยังไม่มี</div>
 <h2>การเชื่อมต่อ</h2>
-<div id="st" style="font-size:13px;color:var(--mut);margin-bottom:6px">ยังไม่เชื่อมต่อ · จำกัดความเร็วสูงสุด 10 กม./ชม.</div>
+<div id="st" style="font-size:13px;color:var(--mut);margin-bottom:6px">ยังไม่เชื่อมต่อ · จำกัดความเร็วสูงสุด 15 กม./ชม.</div>
 <div class="row"><button id="disc" disabled>ตัดการเชื่อมต่อ</button></div>
 <h2>Log</h2>
 <div id="log"></div>
@@ -127,7 +144,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <script>
 {
 // ===== โปรโตคอล (จาก Gfit-International 6.0.7) =====
-const MAX=100, MIN=10;
+const MAX=150, MIN=10;
 const U=n=>`e54eaa5${n}-371b-476c-99a3-74d267e3edae`;
 const SVC=U(0);
 const KEY=new TextEncoder().encode('CHITUYUNDONG2017');
@@ -188,10 +205,12 @@ function onData(e){
     cur=d[3];
     $('spd').textContent=(cur/10).toFixed(1);
     $('slp').textContent=d[5];
+    if(!queue.some(c=>c.body[2]===4)&&!(pending&&pending.body[2]===4))slope=d[5];
     last={dist:d[6]*256+d[7],sec:d[8]*256+d[9],kcal:d[10]*256+d[11]};
     $('dist').textContent=last.dist;$('tm').textContent=mmss(last.sec);
     $('cal').textContent=last.kcal;$('stp').textContent=d[12]*256+d[13];
-    if(cur>MAX+5){warn('ความเร็วเกิน 10 กม./ชม. — สั่งหยุดแล้ว');STOP()}
+    if(d[14]>0)onHR(d[14],'grip');
+    if(cur>MAX+5){warn('ความเร็วเกิน '+MAX/10+' กม./ชม. — สั่งหยุดแล้ว');STOP()}
   }
   if(state===1){warn('กุญแจนิรภัยหลุด');if(prog)endProgram(false)}
 }
@@ -213,10 +232,11 @@ const num=(id,lo,hi,d)=>{const v=+$(id).value;return Number.isFinite(v)&&$(id).v
 const wrap=(core,w=5,c=5)=>[...(w>0?[{t:'wf',sec:Math.round(w*60)}]:[]),...core,...(c>0?[{t:'wf',sec:Math.round(c*60)}]:[])].filter(x=>x.sec>0);
 const PROGS=[];
 for(let w=1;w<=9;w++)for(let r=1;r<=3;r++){const def=(C25K[w][r-1]||C25K[w][0])[0];PROGS.push({key:`c25k-${w}-${r}`,name:`C25K สัปดาห์ ${w} ครั้งที่ ${r}`,def,build:()=>wrap(parse(def))})}
+PROGS.push({key:'hr',name:'ลดน้ำหนัก: คุมชีพจรโมดีเรต',build:()=>[{t:'wf',sec:300},{t:'hr',sec:Math.round(num('hdur',10,90,40)*60)},{t:'w',sec:300}]});
 PROGS.push({key:'walk',name:'เดินเร็ว (วันพัก)',build:()=>[{t:'wf',sec:Math.round(num('wd',5,90,30)*60)}]});
 PROGS.push({key:'custom',name:'ตั้งเอง: วิ่ง/เดิน สลับ',build:()=>wrap(parse(`r${num('cr',0.5,30,2)} w${num('cwk',0.5,10,2)} x${Math.round(num('cn',1,20,6))}`),num('cw',0,15,5),num('cc',0,15,5))});
 
-const LAB={wf:'เดินเร็ว',w:'เดินพัก',r:'วิ่ง'},COL={wf:'var(--acc)',w:'var(--walk)',r:'var(--run)'};
+const LAB={wf:'เดินเร็ว',w:'เดินพัก',r:'วิ่ง',hr:'คุมชีพจร'},COL={wf:'var(--acc)',w:'var(--walk)',r:'var(--run)',hr:'#b98cff'};
 let done=store.get('tm_done',[]),hist=store.get('tm_hist',[]),prog=null,sess,ac,ptimer;
 
 const clampV=(v,d)=>{v=Math.round((+v||d)*10);return Math.min(MAX,Math.max(MIN,v))};
@@ -232,11 +252,106 @@ function showInfo(){
   const p=PROGS.find(x=>x.key===$('psel').value);store.set('tm_sel',p.key);$('pname').textContent=p.name;
   $('custom').hidden=p.key!=='custom';$('walkdur').hidden=p.key!=='walk';
   const segs=p.build(),tot=segs.reduce((a,s)=>a+s.sec,0),run=segs.filter(s=>s.t==='r').reduce((a,s)=>a+s.sec,0);
+  if(p.key==='hr'){const z=zone();$('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที · วอร์ม 5 · คุมชีพจร ${Math.round(segs[1].sec/60)} นาที (${z.lo}–${z.hi}) · คูลดาวน์ 5`;return}
   $('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที · วิ่ง ${Math.round(run/60)} นาที`+(p.def?` · ${p.def.replace(/r/g,'วิ่ง ').replace(/w/g,'เดิน ').replace(/x/,'× ')}`:'')+(p.key.startsWith('c25k')?' · วอร์ม/คูลดาวน์อย่างละ 5 นาที':'');
 }
 ['psel','cw','cr','cwk','cn','cc','wd'].forEach(i=>$(i).addEventListener('input',showInfo));
 const sv=store.get('tm_speed',null);if(sv){$('vwf').value=sv.wf;$('vw').value=sv.w;$('vr').value=sv.r}
-['vwf','vw','vr'].forEach(i=>$(i).addEventListener('change',()=>{const v=+$(i).value;$(i).value=Math.min(10,Math.max(1,Math.round(v*2)/2)||1);store.set('tm_speed',{wf:$('vwf').value,w:$('vw').value,r:$('vr').value})}));
+['vwf','vw','vr'].forEach(i=>$(i).addEventListener('change',()=>{const v=+$(i).value;$(i).value=Math.min(MAX/10,Math.max(1,Math.round(v*2)/2)||1);store.set('tm_speed',{wf:$('vwf').value,w:$('vw').value,r:$('vr').value})}));
+
+
+// ===== ชีพจร =====
+let hrDev=null,hrNow=0,hrT=0,hrSrc='',hrS=[],ctl=null;
+const HRSET=['age','hmax','hdur','zlo','zhi','zcap','hmode','hsmin','hsmax','himax'];
+const hs=store.get('tm_hr',null);if(hs)HRSET.forEach(k=>{if(hs[k]!==undefined)$(k).value=hs[k]});
+function zone(){
+  const age=num('age',15,90,40),mx=Math.round(num('hmax',100,220,0)||220-age);
+  const lo=Math.round(mx*num('zlo',50,90,64)/100),hi=Math.max(lo+5,Math.round(mx*num('zhi',55,95,76)/100)),cap=Math.max(hi+5,Math.round(mx*num('zcap',70,95,85)/100));
+  let smin=clampV($('hsmin').value,4),smax=clampV($('hsmax').value,8);if(smin>smax)[smin,smax]=[smax,smin];
+  return{mx,lo,hi,cap,mode:$('hmode').value,smin,smax,imax:Math.round(num('himax',0,15,10))};
+}
+function showZone(){
+  const z=zone();
+  $('zinfo').textContent=`ชีพจรสูงสุด ${z.mx} · โซนเป้าหมาย ${z.lo}–${z.hi} ครั้ง/นาที · ลดเหลือเดินทันทีเมื่อถึง ${z.cap}`;
+  const o={};HRSET.forEach(k=>o[k]=$(k).value);store.set('tm_hr',o);
+}
+HRSET.forEach(k=>$(k).addEventListener('input',()=>{showZone();showInfo()}));
+const hrOK=()=>hrNow>0&&Date.now()-hrT<15000;
+function hrAvg(sec=10){const t=Date.now()-sec*1000,a=hrS.filter(x=>x[0]>=t);return a.length?Math.round(a.reduce((s,x)=>s+x[1],0)/a.length):hrNow}
+function onHR(b,src){
+  if(src==='grip'&&hrSrc==='strap'&&Date.now()-hrT<5000)return;
+  if(!(b>=30&&b<=240))return;
+  hrNow=b;hrT=Date.now();hrSrc=src;hrS.push([hrT,b]);
+  const old=hrT-30000;while(hrS.length&&hrS[0][0]<old)hrS.shift();
+  paintHR();
+}
+function paintHR(){
+  const z=zone(),b=$('hrb');
+  if(!hrOK()){b.className='';b.textContent=hrDev&&hrDev.gatt.connected?'♥ --':'♥ ต่อ';return}
+  b.textContent='♥ '+hrNow;
+  b.className=hrNow>=z.cap?'cap':hrNow>z.hi?'hi':hrNow>=z.lo?'in':'lo';
+}
+setInterval(paintHR,3000);
+async function hrSetup(){
+  const sv=await (await hrDev.gatt.connect()).getPrimaryService('heart_rate');
+  const ch=await sv.getCharacteristic('heart_rate_measurement');
+  ch.oncharacteristicvaluechanged=e=>{const v=e.target.value,f=v.getUint8(0);onHR(f&1?v.getUint16(1,true):v.getUint8(1),'strap')};
+  await ch.startNotifications();
+  log('เชื่อมต่อสายคาดอก: '+(hrDev.name||'-'));$('hrconn').textContent='♥ เชื่อมต่อแล้ว: '+(hrDev.name||'สายคาดอก');
+}
+async function hrLost(){
+  log('สายคาดอกหลุด');$('hrconn').textContent='♥ เชื่อมต่อสายคาดอก';paintHR();
+  for(let i=1;i<=3;i++){
+    await wait(2000);
+    if(!hrDev||hrDev.gatt.connected)return;
+    try{await hrSetup();log('ต่อสายคาดอกใหม่สำเร็จ (ครั้งที่ '+i+')');return}catch(e){log('ต่อสายคาดอกใหม่ไม่สำเร็จ ครั้งที่ '+i)}
+  }
+}
+let hrBusy=false;
+async function connectHR(){
+  if(!navigator.bluetooth){warn('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth');return}
+  if(hrBusy)return;hrBusy=true;
+  try{
+    hrDev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
+    hrDev.ongattserverdisconnected=hrLost;
+    $('hrb').textContent='♥ …';
+    await hrSetup();
+  }catch(e){warn('ต่อสายคาดอกไม่สำเร็จ: '+e.message);log('HR ผิดพลาด: '+e.message);paintHR()}
+  hrBusy=false;
+}
+function hrControl(step){
+  const z=zone(),now=Date.now();
+  if(!ctl)ctl={next:now+30000,hold:0,lost:false};
+  if(!hrOK()){
+    if(!ctl.lost){ctl.lost=true;warn('ไม่มีสัญญาณชีพจร — ลดเหลือความเร็วเดิน');beep(2,440);toWalk(z)}
+    return;
+  }
+  if(ctl.lost){ctl.lost=false;warn('');ctl.next=now+20000}
+  const h=hrAvg(10);
+  if(h>=z.lo&&h<=z.hi)prog.inz+=step;
+  if(h>=z.cap){
+    if(now>ctl.hold){ctl.hold=now+45000;ctl.next=now+45000;warn('ชีพจรสูงเกิน '+z.cap+' — ลดเหลือเดิน');beep(3,440);toWalk(z)}
+    return;
+  }
+  if(now<ctl.next)return;
+  ctl.next=now+30000;
+  if(h<z.lo){
+    if(z.mode==='incline'){
+      if(sess.hr<sess.wf){sess.hr=sess.wf;setSpeed(sess.hr);log('ชีพจร '+h+' ต่ำ → คืนความเร็ว '+(sess.hr/10).toFixed(1))}
+      else if(slope<z.imax){setSlope(slope+1);log('ชีพจร '+h+' ต่ำ → ชัน '+slope)}
+    }
+    else if(sess.hr<z.smax){sess.hr=Math.min(z.smax,sess.hr+3);setSpeed(sess.hr);log('ชีพจร '+h+' ต่ำ → '+(sess.hr/10).toFixed(1))}
+  }else if(h>z.hi){
+    if(z.mode==='incline'){if(slope>0){setSlope(slope-1);log('ชีพจร '+h+' สูง → ชัน '+slope)}}
+    else if(sess.hr>z.smin){sess.hr=Math.max(z.smin,sess.hr-5);setSpeed(sess.hr);log('ชีพจร '+h+' สูง → '+(sess.hr/10).toFixed(1))}
+  }
+  if(warnIsHR())warn('');
+}
+function toWalk(z){
+  if(z.mode==='incline'){slope=0;sess.hr=Math.min(sess.w,sess.wf);setSpeed(sess.hr)}
+  else{sess.hr=Math.max(z.smin,Math.min(sess.w,z.smax));setSpeed(sess.hr)}
+}
+const warnIsHR=()=>/ชีพจร/.test($('warn').textContent);
 
 function beep(n=1,f=880){
   try{navigator.vibrate&&navigator.vibrate(n>1?[200,100,200]:300)}catch(e){}
@@ -245,23 +360,35 @@ function beep(n=1,f=880){
 }
 function startProgram(){
   const p=PROGS.find(x=>x.key===$('psel').value);
+  if(p.key==='hr'&&!hrOK()){warn('ยังไม่มีชีพจร — กดปุ่ม ♥ เพื่อเชื่อมต่อสายคาดอกก่อน');return}
   try{ac=ac||new AudioContext();ac.resume()}catch(e){}
   sess=speeds();
-  prog={key:p.key,name:p.name,segs:p.build(),i:0,started:false,elapsed:0,acc:0,lastT:0};
+  {const z=zone();sess.hr=Math.max(z.smin,Math.min(z.smax,sess.wf))}
+  ctl=null;
+  prog={key:p.key,name:p.name,segs:p.build(),i:0,started:false,elapsed:0,acc:0,lastT:0,hrSum:0,hrN:0,inz:0};
   prog.total=prog.segs.reduce((a,s)=>a+s.sec,0);prog.left=prog.segs[0].sec;
   warn('');log('เริ่มโปรแกรม: '+p.name);
   START();render();$('seg').hidden=false;$('pgo').textContent='กำลังเดินโปรแกรม';$('pgo').disabled=true;$('psel').disabled=true;
   clearInterval(ptimer);ptimer=setInterval(progTick,1000);
 }
-function applySeg(){const s=prog.segs[prog.i];setSpeed(sess[s.t]);render()}
+function applySeg(){
+  const s=prog.segs[prog.i];
+  if(s.t==='hr'){ctl=null;if(zone().mode==='incline')sess.hr=sess.wf}
+  else if(prog.key==='hr'&&slope>0)setSlope(0);
+  setSpeed(sess[s.t]);render();
+}
 function progTick(){
   const now=Date.now(),dt=prog&&prog.lastT?(now-prog.lastT)/1000:0;
   if(prog)prog.lastT=now;
-  if(!prog||!(state===3||state===4))return;
+  if(!prog)return;
+  if(!(state===3||state===4)){if(prog.started)prog.paused=true;return}
   if(!prog.started){prog.started=true;applySeg();beep(1);return}
+  if(prog.paused){prog.paused=false;prog.acc=0;if(ctl)ctl.next=now+30000}
   prog.acc+=Math.min(dt,5);
   const step=Math.floor(prog.acc);if(!step)return;
   prog.acc-=step;prog.left-=step;prog.elapsed=Math.min(prog.total,prog.elapsed+step);
+  if(hrOK()){prog.hrSum+=hrAvg(5)*step;prog.hrN+=step}
+  if(prog.segs[prog.i].t==='hr')hrControl(step);
   if(prog.left<=10&&prog.left+step>10&&prog.i<prog.segs.length-1)beep(1,660);
   if(prog.left<=0){
     prog.i++;
@@ -274,9 +401,10 @@ function render(){
   if(!prog)return;
   const s=prog.segs[prog.i],n=prog.segs[prog.i+1];
   $('seg').style.background=COL[s.t];
-  $('slab').textContent=`${LAB[s.t]} ${(sess[s.t]/10).toFixed(1)} · ช่วง ${prog.i+1}/${prog.segs.length}`;
+  const z=zone();
+  $('slab').textContent=s.t==='hr'?`คุมชีพจร ${z.lo}–${z.hi} · ${z.mode==='incline'?'ชัน '+slope:(sess.hr/10).toFixed(1)}`:`${LAB[s.t]} ${(sess[s.t]/10).toFixed(1)} · ช่วง ${prog.i+1}/${prog.segs.length}`;
   $('sleft').textContent=prog.started?mmss(prog.left):'รอสายพาน…';
-  $('snx').textContent=(n?`ถัดไป: ${LAB[n.t]} ${Math.round(n.sec/6)/10} นาที`:'ช่วงสุดท้าย')+` · เหลือทั้งหมด ${mmss(prog.total-prog.elapsed)}`;
+  $('snx').textContent=(s.t==='hr'?(hrOK()?`ชีพจร ${hrAvg(10)} · ในโซน ${mmss(prog.inz)} · `:'ไม่มีสัญญาณชีพจร · '):'')+(n?`ถัดไป: ${LAB[n.t]} ${Math.round(n.sec/6)/10} นาที`:'ช่วงสุดท้าย')+` · เหลือทั้งหมด ${mmss(prog.total-prog.elapsed)}`;
   $('sbar').style.width=(100*prog.elapsed/prog.total)+'%';
 }
 function endProgram(ok){
@@ -284,16 +412,16 @@ function endProgram(ok){
   clearInterval(ptimer);
   if(ok){STOPCMD();beep(3,1040);if(prog.key.startsWith('c25k')&&!done.includes(prog.key)){done.push(prog.key);store.set('tm_done',done)}}
   if(prog.started){
-    hist.unshift({d:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),n:prog.name,ok,sec:last.sec,dist:last.dist,kcal:last.kcal});
+    hist.unshift({d:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),n:prog.name,ok,sec:last.sec,dist:last.dist,kcal:last.kcal,hr:prog.hrN?Math.round(prog.hrSum/prog.hrN):0,inz:prog.inz});
     hist=hist.slice(0,30);store.set('tm_hist',hist);
   }
   log((ok?'จบโปรแกรม: ':'หยุดโปรแกรม: ')+prog.name);
-  prog=null;$('seg').hidden=true;$('pgo').textContent='▶ โปรแกรม';$('pgo').disabled=!(dev&&dev.gatt.connected);$('psel').disabled=false;
+  prog=null;ctl=null;$('seg').hidden=true;$('pgo').textContent='▶ โปรแกรม';$('pgo').disabled=!(dev&&dev.gatt.connected);$('psel').disabled=false;
   if(ok){store.set('tm_sel',null)}
   fillSel();showHist();
 }
 function showHist(){
-  $('hist').innerHTML=hist.length?hist.map(h=>`<div>${h.ok?'✓':'✗'} ${h.d} · ${h.n}<br>${mmss(h.sec)} · ${h.dist} ม. · ${h.kcal} kcal</div>`).join(''):'ยังไม่มี';
+  $('hist').innerHTML=hist.length?hist.map(h=>`<div>${h.ok?'✓':'✗'} ${h.d} · ${h.n}<br>${mmss(h.sec)} · ${h.dist} ม. · ${h.kcal} kcal${h.hr?` · ♥ เฉลี่ย ${h.hr}`:''}${h.inz?` · ในโซน ${mmss(h.inz)}`:''}</div>`).join(''):'ยังไม่มี';
 }
 function STOP(){STOPCMD();if(prog)endProgram(false)}
 function bump(dv){
@@ -323,7 +451,9 @@ function enable(on){
   $('conn').hidden=on;$('status').hidden=!on;
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+let busy=false,manual=false;
 async function connect(){
+  if(busy)return;busy=true;
   try{
     warn('');
     aesKey=await crypto.subtle.importKey('raw',KEY,'AES-CBC',false,['encrypt']);
@@ -341,16 +471,18 @@ async function connect(){
     tick=setInterval(onTick,120);poll=setInterval(onPoll,500);
     try{lock=await navigator.wakeLock.request('screen')}catch(e){}
     $('dname').textContent=dev.name||'ลู่วิ่ง';
-    $('st').textContent='เชื่อมต่อแล้ว: '+dev.name+' · จำกัดความเร็วสูงสุด 10 กม./ชม.';
+    $('st').textContent='เชื่อมต่อแล้ว: '+dev.name+' · จำกัดความเร็วสูงสุด 15 กม./ชม.';
     enable(true);
   }catch(e){$('conn').textContent='เชื่อมต่อลู่วิ่ง';warn('เชื่อมต่อไม่สำเร็จ: '+e.message);log('ผิดพลาด: '+e.message)}
+  busy=false;
 }
 function lost(){
   clearInterval(tick);clearInterval(poll);
   if(prog)endProgram(false);
   enable(false);state=-1;updatePP();
   $('conn').textContent='เชื่อมต่อลู่วิ่ง';$('st').textContent='การเชื่อมต่อหลุด';
-  warn('Bluetooth หลุด — ถ้าสายพานยังวิ่ง ให้กดหยุดที่ตัวเครื่อง');
+  if(manual){manual=false;warn('');$('st').textContent='ตัดการเชื่อมต่อแล้ว'}
+  else warn('Bluetooth หลุด — ถ้าสายพานยังวิ่ง ให้กดหยุดที่ตัวเครื่อง');
   log('การเชื่อมต่อหลุด');try{lock&&lock.release()}catch(e){}
 }
 
@@ -358,8 +490,10 @@ $('conn').onclick=()=>{
   if(!navigator.bluetooth){warn('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth — ใช้ Chrome บน Android และเปิดผ่าน https');return}
   connect();
 };
-$('disc').onclick=async()=>{if(dev&&dev.gatt.connected){STOP();await wait(600);dev.gatt.disconnect()}$('sheet').hidden=true};
+$('disc').onclick=async()=>{if(dev&&dev.gatt.connected){STOP();await wait(600);manual=true;dev.gatt.disconnect()}$('sheet').hidden=true};
 $('gear').onclick=()=>{$('sheet').hidden=false};
+$('hrb').onclick=()=>{if(hrDev&&hrDev.gatt.connected)$('sheet').hidden=false;else connectHR()};
+$('hrconn').onclick=connectHR;
 $('close').onclick=()=>{$('sheet').hidden=true};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true};
 $('stop').onclick=STOP;
@@ -367,14 +501,15 @@ $('pgo').onclick=()=>{if(prog)return;startProgram()};
 $('pp').onclick=onPP;
 $('up').onclick=()=>bump(5);
 $('dn').onclick=()=>bump(-5);
-document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s*10));
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=+b.dataset.s*10;if(prog&&prog.started){sess[prog.segs[prog.i].t]=v;render()}setSpeed(v)});
 $('sup').onclick=()=>setSlope(slope+1);
 $('sdn').onclick=()=>setSlope(slope-1);
-$('psel').addEventListener('change',()=>{const k=$('psel').value;if(k==='custom'||k==='walk')$('sheet').hidden=false});
+$('psel').addEventListener('change',()=>{const k=$('psel').value;if(k==='custom'||k==='walk'||k==='hr')$('sheet').hidden=false});
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&dev&&dev.gatt.connected){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}if(document.hidden&&chC&&state>=2&&state<=6){sendCmd(new Uint8Array([3,1,3,nextSeq()]));log('ออกจากหน้าจอ → STOP');if(prog)endProgram(false)}});
 
-fillSel();showHist();
+showZone();fillSel();showHist();
 }
 </script>
 </body>
 </html>
+

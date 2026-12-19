@@ -19,6 +19,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 .col{display:flex;flex-direction:column;gap:6px;min-height:0}
 #L{flex:1 1 auto}#R{flex:1.35 1 auto}
 .row{display:grid;gap:6px}
+#sgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-top:4px}#sgrid label{display:block;text-align:center;font-size:12px;color:var(--mut);margin:0}#sgrid input{padding:0 2px;text-align:center;min-height:40px;font-size:15px}.sbtn{margin-top:6px;min-height:40px;width:100%;font:inherit;font-size:14px;background:#222;color:var(--ink);border:1px solid #333;border-radius:10px}
 </style>
 </head>
 <body>
@@ -56,7 +57,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 #stats span{font-size:12px;color:var(--mut)}
 </style>
 <div id="met">
-<div id="spdbox"><div id="spd">0.0</div><small>กม./ชม. · ชัน <span id="slp">0</span></small></div>
+<div id="spdbox"><div id="spd">0.0</div><small>กม./ชม. · ชัน <span id="slp">0 (0.0%)</span></small></div>
 <div id="stats"><div><b id="tm">0:00</b><span>เวลา</span></div><div><b id="dist">0</b><span>เมตร</span></div><div><b id="cal">0</b><span>kcal</span></div><div><b id="stp">0</b><span>ก้าว</span></div></div>
 </div>
 </div>
@@ -131,7 +132,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div><label for="sex">เพศ</label><select id="sex"><option value="">-</option><option value="m">ชาย</option><option value="f">หญิง</option></select></div>
 <div><label for="wt">น้ำหนัก (กก.)</label><input id="wt" type="number" min="25" max="250" step="0.1" inputmode="decimal"></div>
 </div>
-<div class="row g3" style="margin-top:6px"><div><label for="gpl">ชัน 1 ระดับ = (%)</label><input id="gpl" type="number" min="0.5" max="3" step="0.5" value="1"></div></div>
+<div style="margin-top:8px"><label>ความชันจริงแต่ละระดับ (%) — ใช้คำนวณแคลอรี่</label><div id="sgrid"></div><button id="sreset" type="button" class="sbtn">คืนค่าที่วัดจากลู่วิ่งจริง</button></div>
 <div id="pfinfo" style="font-size:13px;color:var(--mut);margin-top:6px"></div>
 <div id="wlog" style="font-size:13px;color:var(--mut);margin-top:4px"></div>
 <h2 id="hrh">ชีพจร</h2>
@@ -144,10 +145,8 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div><label for="hdur">ช่วงหลัก (นาที)</label><input id="hdur" type="number" min="10" max="90" step="5" value="40"></div>
 <div><label for="zlo">โซนต่ำ (%)</label><input id="zlo" type="number" min="50" max="90" step="1" value="64"></div>
 <div><label for="zhi">โซนสูง (%)</label><input id="zhi" type="number" min="55" max="95" step="1" value="76"></div>
-<div><label for="hmode">คุมด้วย</label><select id="hmode"><option value="speed">ความเร็ว</option><option value="incline">ความชัน</option></select></div>
 <div><label for="hsmin">ความเร็วต่ำสุด</label><input id="hsmin" type="number" min="1" max="15" step="0.5" value="4"></div>
 <div><label for="hsmax">ความเร็วสูงสุด</label><input id="hsmax" type="number" min="1" max="15" step="0.5" value="8"></div>
-<div><label for="himax">ความชันสูงสุด</label><input id="himax" type="number" min="0" max="15" step="1" value="10"></div>
 </div>
 <div id="zinfo" style="font-size:13px;color:var(--mut);margin-top:6px"></div>
 <div class="row" style="margin-top:6px"><button id="hrconn">♥ เชื่อมต่อสายคาดอก</button></div>
@@ -201,6 +200,7 @@ function onTick(){
 }
 function onPoll(){if(!pending&&queue.length===0)sendCmd(new Uint8Array([3,1,5,nextSeq()]))}
 
+const slpTxt=lv=>`${lv} (${pctTxt(lv)})`;
 const START=(v=MIN)=>queueCmd('START',[3,3,1,v,slope]);
 const STOPCMD=()=>{queue=[];pending=null;queueCmd('STOP',[3,1,3])};
 const PAUSE=()=>queueCmd('PAUSE',[3,1,2]);
@@ -224,7 +224,7 @@ function onData(e){
   if(d.length>=16){
     cur=d[3];
     $('spd').textContent=(cur/10).toFixed(1);
-    $('slp').textContent=d[5];
+    $('slp').dataset.lv=d[5];$('slp').textContent=slpTxt(d[5]);
     if(!queue.some(c=>c.body[2]===4)&&!(pending&&pending.body[2]===4))slope=d[5];
     last={dist:d[6]*256+d[7],sec:d[8]*256+d[9],kcal:d[10]*256+d[11]};
     $('dist').textContent=last.dist;$('tm').textContent=mmss(last.sec);
@@ -298,7 +298,7 @@ function showInfo(){
   showZone();
   const segs=p.build(),tot=segs.reduce((a,s)=>a+s.sec,0),run=segs.filter(s=>s.t==='r').reduce((a,s)=>a+s.sec,0);
   if(p.key==='hr'){const z=zone();$('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที · วอร์ม 5 · คุมชีพจร ${Math.round(segs[1].sec/60)} นาที (${z.lo}–${z.hi}) · คูลดาวน์ 5`;return}
-  $('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที · วิ่ง ${Math.round(run/60)} นาที`+(p.def?`\n${c25desc(p.def)}`:'');
+  $('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที`+(run?` · วิ่ง ${Math.round(run/60)} นาที`:'')+(p.def?`\n${c25desc(p.def)}`:'');
 }
 ['psel','cw','cr','cwk','cn','cc','wd'].forEach(i=>$(i).addEventListener('input',showInfo));
 const sv=store.get('tm_speed',null);if(sv){$('vwf').value=sv.wf;$('vw').value=sv.w;$('vr').value=sv.r}
@@ -312,13 +312,23 @@ let kc=0,kcT=0;
 function kcalTick(lv){
   const now=Date.now(),dt=kcT?Math.min(2,(now-kcT)/1000):0;kcT=now;
   const kg=+prof.wt;if(!kg||!(state===3||state===4)||!dt)return;
-  const kmh=cur/10,v=kmh*1000/60,G=lv*num('gpl',0.5,3,1)/100;
+  const kmh=cur/10,v=kmh*1000/60,G=pctOf(lv)/100;
   const run=(prog&&prog.started&&!prog.guard&&prog.segs[prog.i].t==='r')||kmh>=6.5;
   const vo2=run?0.2*v+0.9*v*G+3.5:0.1*v+1.8*v*G+3.5;
   kc+=vo2*kg/1000*5*dt/60;
 }
 // ===== ข้อมูลส่วนตัว (เก็บในเครื่องนี้เท่านั้น) =====
 let prof=store.get('tm_prof',{bday:'',sex:'',wt:''}),wlog=store.get('tm_wlog',[]);
+// ความชันจริง (%) ของระดับ 0–15 วัดด้วย phyphox บนสายพาน 19 ธ.ค. 2026: ลู่เริ่มยกที่ระดับ 11, สูงสุด ~1.3%
+const SPCT_DEF=[0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.4,0.7,1.0,1.3];
+const okTab=a=>Array.isArray(a)&&a.length===16&&a.every(x=>Number.isFinite(+x)&&+x>=0&&+x<=45);
+if(!okTab(prof.spct)){
+  // ย้ายค่าเก่า: ถ้าเคยตั้ง "ชัน 1 ระดับ = x%" เองไว้ (ไม่ใช่ค่าเริ่มต้น 1) แปลงเป็นตารางเส้นตรง ไม่งั้นใช้ค่าที่วัดจริง
+  const g=+prof.gpl;prof.spct=(g>0&&g!==1)?SPCT_DEF.map((_,i)=>Math.round(i*g*10)/10):SPCT_DEF.slice();
+  delete prof.gpl;store.set('tm_prof',prof);
+}
+const pctOf=lv=>{const v=+prof.spct[Math.max(0,Math.min(15,lv|0))];return Number.isFinite(v)?v:0};
+const pctTxt=lv=>{const v=pctOf(lv);return (Math.round(v*10)/10).toFixed(1)+'%'};
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
 const fmtD=d=>d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
 function ageOf(iso){
@@ -336,13 +346,23 @@ function showProf(){
   $('wlog').textContent=w.length?'น้ำหนักที่บันทึก: '+w.map((x,i)=>{const prev=wlog[wlog.length-2-i];const df=prev?Math.round((x[1]-prev[1])*10)/10:null;return `${x[1]} กก. (${fmtD(new Date(x[0]))}${df!==null&&df!==0?`, ${df>0?'+':''}${df}`:''})`}).join(' · '):'';
 }
 function saveProf(){
-  prof={bday:$('bday').value,sex:$('sex').value,wt:$('wt').value,gpl:$('gpl').value};store.set('tm_prof',prof);
+  prof={bday:$('bday').value,sex:$('sex').value,wt:$('wt').value,spct:prof.spct};store.set('tm_prof',prof);
   showProf();showZone();showInfo();
 }
-$('bday').value=prof.bday||'';$('sex').value=prof.sex||'';$('wt').value=prof.wt||'';$('gpl').value=prof.gpl||1;
+$('bday').value=prof.bday||'';$('sex').value=prof.sex||'';$('wt').value=prof.wt||'';
+$('sgrid').innerHTML=SPCT_DEF.map((_,i)=>`<div><label for="sp${i}">${i}</label><input id="sp${i}" type="number" min="0" max="45" step="0.1" inputmode="decimal"></div>`).join('');
+function fillSgrid(){prof.spct.forEach((v,i)=>$('sp'+i).value=v)}
+fillSgrid();
+SPCT_DEF.forEach((_,i)=>$('sp'+i).addEventListener('change',()=>{
+  const v=Math.round(+$('sp'+i).value*10)/10;
+  if($('sp'+i).value.trim()===''||!(v>=0&&v<=45)){$('sp'+i).value=prof.spct[i];return}
+  $('sp'+i).value=v;prof.spct[i]=v;saveProf();$('slp').textContent=slpTxt(+$('slp').dataset.lv||0);
+}));
+$('sreset').onclick=()=>{prof.spct=SPCT_DEF.slice();fillSgrid();saveProf();$('slp').textContent=slpTxt(+$('slp').dataset.lv||0)};
 $('bday').max=(()=>{const t=today();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`})();
-['bday','sex','gpl'].forEach(k=>$(k).addEventListener('change',saveProf));
+['bday','sex'].forEach(k=>$(k).addEventListener('change',saveProf));
 $('wt').addEventListener('change',()=>{
+  if($('wt').value.trim()===''){saveProf();return}
   const v=Math.round(+$('wt').value*10)/10;
   if(!(v>=25&&v<=250)){$('wt').value=prof.wt||'';return}
   $('wt').value=v;
@@ -350,13 +370,14 @@ $('wt').addEventListener('change',()=>{
   if(lastW&&lastW[0]===t)lastW[1]=v;else if(!lastW||lastW[1]!==v)wlog.push([t,v]);
   wlog=wlog.slice(-365);store.set('tm_wlog',wlog);saveProf();
 });
-const HRSET=['age','hmax','hdur','zlo','zhi','zcap','hmode','hsmin','hsmax','himax'];
+// v13: ถอดโหมดคุมด้วยความชันออก (ลู่เครื่องนี้ชันจริงสูงสุด ~1.3% ไม่พอดันชีพจร) ค่า hmode/himax เดิมใน tm_hr ถูกเมิน
+const HRSET=['age','hmax','hdur','zlo','zhi','zcap','hsmin','hsmax'];
 const hs=store.get('tm_hr',null);if(hs)HRSET.forEach(k=>{if(hs[k]!==undefined)$(k).value=hs[k]});
 function zone(){
   const age=num('age',15,90,40),sx=$('sex').value,mx=Math.round(num('hmax',100,220,0)||(sx==='f'?206-0.88*age:220-age));
   const lo=Math.round(mx*num('zlo',50,90,64)/100),hi=Math.max(lo+5,Math.round(mx*num('zhi',55,95,76)/100)),cap=Math.max(hi+5,Math.round(mx*num('zcap',70,95,85)/100));
   let smin=clampV($('hsmin').value,4),smax=clampV($('hsmax').value,8);if(smin>smax)[smin,smax]=[smax,smin];
-  return{mx,lo,hi,cap,mode:$('hmode').value,smin,smax,imax:Math.round(num('himax',0,15,10))};
+  return{mx,lo,hi,cap,smin,smax};
 }
 function showZone(){
   const z=zone(),isHR=$('psel').value==='hr';
@@ -428,20 +449,14 @@ function hrControl(step){
   if(now<ctl.next)return;
   ctl.next=now+30000;
   if(h<z.lo){
-    if(z.mode==='incline'){
-      if(sess.hr<sess.wf){sess.hr=sess.wf;setSpeed(sess.hr);log('ชีพจร '+h+' ต่ำ → คืนความเร็ว '+(sess.hr/10).toFixed(1))}
-      else if(slope<z.imax){setSlope(slope+1);log('ชีพจร '+h+' ต่ำ → ชัน '+slope)}
-    }
-    else if(sess.hr<z.smax){sess.hr=Math.min(z.smax,sess.hr+3);setSpeed(sess.hr);log('ชีพจร '+h+' ต่ำ → '+(sess.hr/10).toFixed(1))}
+    if(sess.hr<z.smax){sess.hr=Math.min(z.smax,sess.hr+3);setSpeed(sess.hr);log('ชีพจร '+h+' ต่ำ → '+(sess.hr/10).toFixed(1))}
   }else if(h>z.hi){
-    if(z.mode==='incline'){if(slope>0){setSlope(slope-1);log('ชีพจร '+h+' สูง → ชัน '+slope)}}
-    else if(sess.hr>z.smin){sess.hr=Math.max(z.smin,sess.hr-5);setSpeed(sess.hr);log('ชีพจร '+h+' สูง → '+(sess.hr/10).toFixed(1))}
+    if(sess.hr>z.smin){sess.hr=Math.max(z.smin,sess.hr-5);setSpeed(sess.hr);log('ชีพจร '+h+' สูง → '+(sess.hr/10).toFixed(1))}
   }
   if(warnIsHR())warn('');
 }
 function toWalk(z){
-  if(z.mode==='incline'){slope=0;sess.hr=Math.min(sess.w,sess.wf);setSpeed(sess.hr)}
-  else{sess.hr=Math.max(z.smin,Math.min(sess.w,z.smax));setSpeed(sess.hr)}
+  sess.hr=Math.max(z.smin,Math.min(sess.w,z.smax));setSpeed(sess.hr);
 }
 const warnIsHR=()=>/ชีพจร/.test($('warn').textContent);
 const guardV=s=>Math.min(sess.w,sess[s.t]);
@@ -475,13 +490,13 @@ function startProgram(){
   prog={key:p.key,name:p.name,segs:p.build(),i:0,started:false,elapsed:0,acc:0,lastT:0,hrSum:0,hrN:0,inz:0};
   prog.total=prog.segs.reduce((a,s)=>a+s.sec,0);prog.left=prog.segs[0].sec;
   warn('');log('เริ่มโปรแกรม: '+p.name);
-  START();render();$('seg').hidden=false;$('pgo').textContent='กำลังเดินโปรแกรม';$('pgo').disabled=true;$('psel').disabled=true;
+  if(!(state===3||state===4))START();render();$('seg').hidden=false;$('pgo').textContent='กำลังเดินโปรแกรม';$('pgo').disabled=true;$('psel').disabled=true;
   clearInterval(ptimer);ptimer=setInterval(progTick,1000);
 }
 function applySeg(){
   const s=prog.segs[prog.i];
   if(prog.guard&&s.t!=='hr'){setSpeed(guardV(s));render();return}
-  if(s.t==='hr'){ctl=null;if(zone().mode==='incline')sess.hr=sess.wf}
+  if(s.t==='hr'){ctl=null;prog.guard=false;if(warnIsHR())warn('')}
   else if(prog.key==='hr'&&slope>0)setSlope(0);
   setSpeed(sess[s.t]);render();
 }
@@ -510,7 +525,7 @@ function render(){
   const s=prog.segs[prog.i],n=prog.segs[prog.i+1];
   $('seg').style.background=prog.guard?'#ff6b6b':COL[s.t];
   const z=zone();
-  $('slab').textContent=s.t==='hr'?`คุมชีพจร ${z.lo}–${z.hi} · ${z.mode==='incline'?'ชัน '+slope:(sess.hr/10).toFixed(1)}`:(prog.guard?`พักชีพจร ${(guardV(s)/10).toFixed(1)} · ช่วง ${prog.i+1}/${prog.segs.length}`:`${LAB[s.t]} ${(sess[s.t]/10).toFixed(1)} · ช่วง ${prog.i+1}/${prog.segs.length}`);
+  $('slab').textContent=s.t==='hr'?`คุมชีพจร ${z.lo}–${z.hi} · ${(sess.hr/10).toFixed(1)}`:(prog.guard?`พักชีพจร ${(guardV(s)/10).toFixed(1)} · ช่วง ${prog.i+1}/${prog.segs.length}`:`${LAB[s.t]} ${(sess[s.t]/10).toFixed(1)} · ช่วง ${prog.i+1}/${prog.segs.length}`);
   $('sleft').textContent=prog.started?mmss(prog.left):'รอสายพาน…';
   $('snx').textContent=(s.t==='hr'?(hrOK()?`ชีพจร ${hrAvg(10)} · ในโซน ${mmss(prog.inz)} · `:'ไม่มีสัญญาณชีพจร · '):'')+(n?`ถัดไป: ${LAB[n.t]} ${Math.round(n.sec/6)/10} นาที`:'ช่วงสุดท้าย')+` · เหลือทั้งหมด ${mmss(prog.total-prog.elapsed)}`;
   $('sbar').style.width=(100*prog.elapsed/prog.total)+'%';
@@ -545,7 +560,7 @@ function updatePP(){
 }
 function onPP(){
   warn('');
-  if(state===65){const t=prog?sess[prog.segs[prog.i].t]:(target||MIN);queueCmd('RESUME',[3,3,1,t,slope])}
+  if(state===65){const s=prog&&prog.segs[prog.i],t=s?(prog.guard&&s.t!=='hr'?guardV(s):sess[s.t]):(target||MIN);queueCmd('RESUME',[3,3,1,t,slope])}
   else if(state>=2&&state<=4)PAUSE();
   else if(state!==5)START();
 }
@@ -608,7 +623,7 @@ $('pgo').onclick=()=>{if(prog)return;startProgram()};
 $('pp').onclick=onPP;
 $('up').onclick=()=>bump(5);
 $('dn').onclick=()=>bump(-5);
-document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=+b.dataset.s*10;if(prog&&prog.started){sess[prog.segs[prog.i].t]=v;render()}setSpeed(v)});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const v=+b.dataset.s*10;if(prog&&prog.started){if(prog.guard){prog.guard=false;log('ปลดพักชีพจรเอง')}sess[prog.segs[prog.i].t]=v;render()}setSpeed(v)});
 $('sup').onclick=()=>setSlope(slope+1);
 $('sdn').onclick=()=>setSlope(slope-1);
 function openSet(){
@@ -627,4 +642,3 @@ showProf();showZone();fillSel();showHist();
 </script>
 </body>
 </html>
-

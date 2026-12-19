@@ -3,44 +3,46 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>คุมลู่วิ่ง RunnerT</title>
+<title>คุมลู่วิ่ง Runner</title>
 <style>
 :root{color-scheme:dark;--bg:#0e0e0e;--ink:#f2f2f2;--mut:#8a8a8a;--acc:#00a862;--red:#e4002b;--card:#1b1b1b}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:16px;max-width:560px;margin-inline:auto}
+body{margin:0 auto;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:16px;max-width:560px}
 h1{font-size:22px;margin:0 0 4px}
 #st{color:var(--mut);font-size:14px;margin-bottom:12px}
 button{font:inherit;border:0;border-radius:12px;min-height:52px;padding:0 14px;background:var(--card);color:var(--ink);font-weight:600}
 button:disabled{opacity:.35}
 button:focus-visible{outline:3px solid var(--acc)}
 .row{display:grid;gap:8px;margin-bottom:10px}
-.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.c2{grid-template-columns:1fr 1fr}.c4{grid-template-columns:repeat(4,1fr)}
 #conn{background:var(--acc);color:#000;width:100%}
 #stop{background:var(--red);color:#fff;min-height:96px;font-size:30px;width:100%}
 .big{font-size:64px;font-weight:800;line-height:1;text-align:center;margin:8px 0}
 .big small{font-size:18px;color:var(--mut);font-weight:500}
 .tgt{text-align:center;color:var(--mut);margin-bottom:12px}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-.grid div{background:var(--card);border-radius:12px;padding:10px;text-align:center}
-.grid b{display:block;font-size:22px}
+#state{color:var(--ink);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.grid div{background:var(--card);border-radius:12px;padding:10px 4px;text-align:center}
+.grid b{display:block;font-size:20px}
 .grid span{font-size:13px;color:var(--mut)}
 #warn{display:none;background:var(--red);color:#fff;padding:10px;border-radius:10px;margin-bottom:10px}
-#log{background:#000;color:#7c7;font:12px/1.4 monospace;padding:8px;border-radius:8px;height:180px;overflow:auto;white-space:pre-wrap}
+#log{background:#000;color:#7c7;font:12px/1.4 monospace;padding:8px;border-radius:8px;height:200px;overflow:auto;white-space:pre-wrap}
 details{margin-top:10px;color:var(--mut)}
 </style>
 </head>
 <body>
-<h1>คุมลู่วิ่ง RunnerT</h1>
+<h1>คุมลู่วิ่ง Runner</h1>
 <div id="st">ยังไม่เชื่อมต่อ · จำกัดความเร็วสูงสุด 10 กม./ชม.</div>
 <div id="warn"></div>
 <div class="row"><button id="conn">เชื่อมต่อลู่วิ่ง</button></div>
 
 <div class="big"><span id="spd">0.0</span> <small>กม./ชม.</small></div>
-<div class="tgt">ตั้งไว้ <span id="tgt">-</span> กม./ชม. · ชัน <span id="slp">-</span></div>
+<div class="tgt"><span id="state">-</span> · ตั้งไว้ <span id="tgt">-</span> กม./ชม. · ชัน <span id="slp">-</span></div>
 <div class="grid">
 <div><b id="tm">0:00</b><span>เวลา</span></div>
-<div><b id="dist">0.00</b><span>กม.</span></div>
+<div><b id="dist">0</b><span>เมตร</span></div>
 <div><b id="cal">0</b><span>kcal</span></div>
+<div><b id="stp">0</b><span>ก้าว</span></div>
 </div>
 
 <div class="row"><button id="stop" disabled>STOP</button></div>
@@ -49,73 +51,121 @@ details{margin-top:10px;color:var(--mut)}
 <div class="row c4"><button data-s="3" disabled>3</button><button data-s="5" disabled>5</button><button data-s="7" disabled>7</button><button data-s="9" disabled>9</button></div>
 <div class="row c2"><button id="sdn" disabled>ชัน −</button><button id="sup" disabled>ชัน +</button></div>
 
-<details><summary>Log (ข้อมูลดิบ)</summary><div id="log"></div></details>
+<details><summary>Log</summary><div id="log"></div></details>
 
 <script>
 {
-const MAX=10, MIN=1;
+// ===== ค่าคงที่ (จากการแกะแอป Gfit-International 6.0.7) =====
+const MAX=100, MIN=10;                       // ความเร็ว ×10 → 1.0–10.0 กม./ชม.
 const U=n=>`e54eaa5${n}-371b-476c-99a3-74d267e3edae`;
 const SVC=U(0);
-let dev,chK,chN,chC,ka,q=Promise.resolve(),cur=0,target=0,slope=0,lock;
+const KEY=new TextEncoder().encode('CHITUYUNDONG2017');   // AES-128 key
+const STATES={0:'พร้อม',1:'กุญแจนิรภัยหลุด',2:'นับถอยหลัง',3:'กำลังเร่ง',4:'กำลังวิ่ง',5:'ชะลอเพื่อพัก',6:'ชะลอเพื่อหยุด',7:'ผิดพลาด',8:'หยุด',10:'สลีป',65:'พัก'};
+
+let dev,chK,chN,chC,aesKey,wq=Promise.resolve();
+let seq=0,queue=[],pending=null,tries=0,ticks=0,tick,poll,lock;
+let cur=0,target=0,slope=0,state=-1;
 const $=i=>document.getElementById(i);
 const hex=a=>[...a].map(b=>b.toString(16).padStart(2,'0')).join(' ');
-const log=s=>{const l=$('log');l.textContent=(new Date().toLocaleTimeString()+' '+s+'\n'+l.textContent).slice(0,6000)};
+const log=s=>{const l=$('log');l.textContent=(new Date().toLocaleTimeString()+' '+s+'\n'+l.textContent).slice(0,8000)};
 const warn=s=>{$('warn').style.display=s?'block':'none';$('warn').textContent=s||''};
+const nextSeq=()=>{const v=seq;seq=seq>=200?0:seq+1;return v};
 
-// คำสั่ง 7 ไบต์ + checksum ตามโค้ดที่แกะจากแอป GFit
-function cmd(c,a=0,b=0,d=0){const x=[c,a,b,d,0,0,0];x[5]=(((c+a)^b)+d+37)&255;x[6]=((c^a)+b+d+2)&255;return x}
-function w(ch,bytes){q=q.then(()=>ch.writeValue(new Uint8Array(bytes))).catch(e=>log('เขียนไม่สำเร็จ: '+e.message));return q}
-const send=(x,name)=>{log('ส่ง '+name+': '+hex(x));return w(chC,x)};
-
-const START=()=>send(cmd(1),'START');
-const STOP=()=>chC&&send(cmd(2),'STOP');
-const PAUSE=()=>send(cmd(5),'PAUSE');
-function setSpeed(v){
-  v=Math.round(Math.min(MAX,Math.max(MIN,v))*10)/10;
-  target=v;$('tgt').textContent=v.toFixed(1);
-  send(cmd(3,Math.round(v*10)),'SPEED '+v);
+// ===== AES-128-ECB + PKCS7 (1 บล็อก) ด้วย AES-CBC IV=0 =====
+async function enc(plain){
+  const p=new Uint8Array(16),n=16-plain.length;
+  p.set(plain);p.fill(n,plain.length);
+  const out=new Uint8Array(await crypto.subtle.encrypt({name:'AES-CBC',iv:new Uint8Array(16)},aesKey,p));
+  return out.slice(0,16);
 }
-function setSlope(v){slope=Math.max(0,Math.min(15,v));send(cmd(4,0,slope*2),'SLOPE '+slope)}
+function write(ch,bytes){wq=wq.then(()=>ch.writeValue(bytes)).catch(e=>log('เขียนไม่สำเร็จ: '+e.message));return wq}
+async function sendCmd(plain){write(chC,await enc(plain))}
 
+// ===== คิวคำสั่ง: ส่งทีละคำสั่ง รอเครื่องตอบด้วยเลขลำดับเดียวกัน =====
+function queueCmd(name,body){queue.push({name,body});}
+function onTick(){            // ทุก 120 ms
+  if(pending){
+    if(++ticks>=2){ticks=0;
+      if(++tries>10){log('ไม่มีการตอบรับ: '+pending.name);pending=null;return}
+      sendCmd(pending.bytes);
+    }
+    return;
+  }
+  const c=queue.shift(); if(!c)return;
+  const s=nextSeq(); c.bytes=new Uint8Array([...c.body,s]); c.seq=s;
+  pending=c;tries=0;ticks=0;
+  log('ส่ง '+c.name+': '+hex(c.bytes));
+  sendCmd(c.bytes);
+}
+function onPoll(){            // ทุก 500 ms ขอสถานะ
+  if(!pending&&queue.length===0)sendCmd(new Uint8Array([3,1,5,nextSeq()]));
+}
+
+const START=()=>queueCmd('START',[3,3,1,MIN,0]);
+const STOP =()=>{queue=[];pending=null;queueCmd('STOP',[3,1,3])};
+const PAUSE=()=>queueCmd('PAUSE',[3,1,2]);
+function setSpeed(v){
+  v=Math.round(Math.min(MAX,Math.max(MIN,v)));
+  target=v;$('tgt').textContent=(v/10).toFixed(1);
+  queueCmd('SPEED '+(v/10).toFixed(1),[3,3,4,v,slope]);
+}
+function setSlope(v){slope=Math.max(0,Math.min(15,v));queueCmd('SLOPE '+slope,[3,3,4,target||cur||MIN,slope])}
+
+// ===== ข้อมูลจากลู่วิ่ง (ถอดด้วยสูตรเดิม ไม่เข้ารหัส AES) =====
 function onData(e){
   const r=new Uint8Array(e.target.value.buffer);
   const d=[...r].map(b=>((((b-37)&255)^2)-38)&255);
-  log('รับ '+hex(r)+' → '+d.join(','));
-  if(d.length<12)return;
-  cur=d[1]/10;
-  const sec=d[2]*256+d[3];
-  $('spd').textContent=cur.toFixed(1);
-  $('tm').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
-  $('dist').textContent=((d[4]*256+d[5])/100).toFixed(2);
-  $('cal').textContent=d[6]*256+d[7];
-  $('slp').textContent=d[9];
-  if(d[10])$('tgt').textContent=(d[10]/10).toFixed(1);
-  // ความปลอดภัย: ถ้าความเร็วจริงเกินกำหนด สั่งหยุด
-  if(cur>MAX+0.5){warn('ความเร็วเกิน '+MAX+' กม./ชม. สั่งหยุดแล้ว');STOP()}
+  if(d.length<5)return;
+  const cnt=d[d.length-1];
+  if(pending&&cnt===pending.seq){log('ตอบรับ '+pending.name);pending=null}
+  if(d[0]===3){
+    state=d[2];
+    $('state').textContent=STATES[state]??('สถานะ '+state);
+    if(state===2&&d.length===5){$('state').textContent='นับถอยหลัง '+d[3];return}
+    if(d.length>=16){
+      cur=d[3];
+      $('spd').textContent=(cur/10).toFixed(1);
+      if(d[4])$('tgt').textContent=(d[4]/10).toFixed(1);
+      $('slp').textContent=d[5];
+      const sec=d[8]*256+d[9];
+      $('dist').textContent=d[6]*256+d[7];
+      $('tm').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+      $('cal').textContent=d[10]*256+d[11];
+      $('stp').textContent=d[12]*256+d[13];
+      if(cur>MAX+5){warn('ความเร็วเกิน 10 กม./ชม. — สั่งหยุดแล้ว');STOP()}
+    }
+    if(state===1)warn('กุญแจนิรภัยหลุด');
+  } else log('รับ '+d.join(','));
 }
 
 function enable(on){document.querySelectorAll('button:not(#conn)').forEach(b=>b.disabled=!on)}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 async function connect(){
   try{
     warn('');
+    aesKey=await crypto.subtle.importKey('raw',KEY,'AES-CBC',false,['encrypt']);
     dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Runner'},{services:[SVC]}],optionalServices:[SVC]});
     dev.addEventListener('gattserverdisconnected',lost);
     $('st').textContent='กำลังเชื่อมต่อ '+dev.name+' …';
     const srv=await (await dev.gatt.connect()).getPrimaryService(SVC);
     [chK,chN,chC]=await Promise.all([5,6,7].map(n=>srv.getCharacteristic(U(n))));
-    w(chK,[0x88]);
-    ka=setInterval(()=>w(chK,[0x88]),1000);   // keep-alive ทุก 1 วินาที
     chN.addEventListener('characteristicvaluechanged',onData);
-    await chN.startNotifications();
+    await chN.startNotifications();log('เปิด notify แล้ว');
+    await wait(300);
+    await write(chK,new Uint8Array([0x88]));log('ส่ง 88 แล้ว');
+    queue=[];pending=null;seq=0;
+    queueCmd('INFO1',[1,0]);queueCmd('INFO2',[2,0]);
+    tick=setInterval(onTick,120);
+    poll=setInterval(onPoll,500);
     try{lock=await navigator.wakeLock.request('screen')}catch(e){}
     $('st').textContent='เชื่อมต่อแล้ว: '+dev.name;
     $('conn').textContent='ตัดการเชื่อมต่อ';
-    enable(true);log('เชื่อมต่อสำเร็จ');
+    enable(true);
   }catch(e){$('st').textContent='เชื่อมต่อไม่สำเร็จ';warn(e.message);log('ผิดพลาด: '+e.message)}
 }
 function lost(){
-  clearInterval(ka);enable(false);chC=null;
+  clearInterval(tick);clearInterval(poll);enable(false);
   $('st').textContent='การเชื่อมต่อหลุด';$('conn').textContent='เชื่อมต่อลู่วิ่ง';
   warn('Bluetooth หลุด — ถ้าสายพานยังวิ่ง ให้กดหยุดที่ตัวเครื่อง');
   log('การเชื่อมต่อหลุด');try{lock&&lock.release()}catch(e){}
@@ -123,21 +173,21 @@ function lost(){
 
 $('conn').onclick=async()=>{
   if(!navigator.bluetooth){warn('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth — ใช้ Chrome บน Android และเปิดผ่าน https');return}
-  if(dev&&dev.gatt.connected){await STOP();dev.gatt.disconnect();return}
+  if(dev&&dev.gatt.connected){STOP();await wait(600);dev.gatt.disconnect();return}
   connect();
 };
 $('stop').onclick=STOP;
 $('start').onclick=()=>{warn('');START()};
 $('pause').onclick=PAUSE;
-$('up').onclick=()=>setSpeed((target||cur||MIN)+0.5);
-$('dn').onclick=()=>setSpeed((target||cur||MIN)-0.5);
-document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s));
+$('up').onclick=()=>setSpeed((target||cur||MIN)+5);
+$('dn').onclick=()=>setSpeed((target||cur||MIN)-5);
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>setSpeed(+b.dataset.s*10));
 $('sup').onclick=()=>setSlope(slope+1);
 $('sdn').onclick=()=>setSlope(slope-1);
 
-// ความปลอดภัย: ออกจากหน้า/ปิดจอ → สั่งหยุดทันที
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&chC){STOP();log('ออกจากหน้าจอ → STOP')}});
-addEventListener('pagehide',()=>STOP());
+// ความปลอดภัย: ออกจากหน้า/ปิดจอ ระหว่างสายพานวิ่ง → สั่งหยุด
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&chC&&state>=2&&state<=6){sendCmd(new Uint8Array([3,1,3,nextSeq()]));log('ออกจากหน้าจอ → STOP')}});
 }
 </script>
 </body>
+</html>

@@ -29,12 +29,11 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 #conn{flex:1;background:var(--acc);color:#002a17;font-size:17px}
 #status{flex:1;display:flex;align-items:center;gap:6px;font-size:14px;overflow:hidden;white-space:nowrap}
 #status b{color:var(--acc)}
-#gear{flex:0 0 52px;font-size:20px}
 #hrb{flex:0 0 auto;min-width:64px;font-size:16px;padding:0 10px}
 #hrb.lo{background:var(--walk);color:#001a33}#hrb.in{background:var(--acc);color:#002a17}#hrb.hi{background:var(--run);color:#1c0f00}#hrb.cap{background:var(--red);color:#fff}
 #warn{display:none;background:var(--red);color:#fff;padding:6px 10px;border-radius:10px;font-size:14px;flex:0 0 auto}
 </style>
-<div id="top"><button id="conn">เชื่อมต่อลู่วิ่ง</button><div id="status" hidden><b>●</b><span id="dname">-</span>·<span id="state">-</span></div><button id="hrb" aria-label="ชีพจร">♥ ต่อ</button><button id="gear" aria-label="เมนู">⚙</button></div>
+<div id="top"><button id="conn">เชื่อมต่อลู่วิ่ง</button><div id="status" hidden><b>●</b><span id="dname">-</span>·<span id="state">-</span></div><button id="hrb" aria-label="ชีพจร">♥ ต่อ</button></div>
 <div id="warn" role="alert"></div>
 
 <style>
@@ -77,13 +76,14 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 #prow select{min-height:0;height:100%;font-size:15px}
 #pgo{background:var(--acc);color:#002a17;font-size:15px}
 @media (max-height:600px){#pre{display:none}}
+@media (min-width:700px) and (min-height:700px){body{max-width:900px;padding:14px;gap:10px;font-size:18px}.row,.col{gap:10px}#top{flex-basis:60px}#conn{font-size:22px}#hrb{font-size:20px;min-width:90px}#status{font-size:18px}#seg .a{font-size:19px}#sleft{font-size:34px}#snx{font-size:16px}#spd{font-size:clamp(84px,12vh,150px)}#spdbox small{font-size:18px}#stats{max-height:240px;gap:8px}#stats b{font-size:32px}#stats span{font-size:16px}#main{max-height:230px}#main button{font-size:38px}#pre{max-height:120px}#pre button{font-size:28px}#act{max-height:140px}#act button{font-size:22px}#prow{flex-basis:68px;grid-template-columns:1.5fr 72px 1fr}#prow select,#pgo{font-size:20px}#pset{font-size:28px}#warn{font-size:17px}}
 @media (max-height:440px){#snx{display:none}#stats span{font-size:11px}#stats b{font-size:15px}#spd{font-size:clamp(40px,12vh,60px)}}
 @media (min-aspect-ratio:3/2) and (max-height:600px){body{flex-direction:row;max-width:none}#L{flex:1 1 0}#R{flex:1.15 1 0}#pre{display:grid}#spd{font-size:clamp(44px,17vh,90px)}#snx{display:block}}
 </style>
 <div id="main" class="row"><button id="dn" class="ctl" disabled>− 0.5</button><button id="stop" class="ctl" disabled>STOP</button><button id="up" class="ctl" disabled>+ 0.5</button></div>
 <div id="pre" class="row"><button data-s="3" class="ctl" disabled>3</button><button data-s="5" class="ctl" disabled>5</button><button data-s="7" class="ctl" disabled>7</button><button data-s="9" class="ctl" disabled>9</button></div>
 <div id="act" class="row"><button id="sdn" class="ctl" disabled>ชัน −</button><button id="pp" class="ctl" disabled>▶ เริ่ม</button><button id="sup" class="ctl" disabled>ชัน +</button></div>
-<div id="prow" class="row"><select id="psel" aria-label="เลือกโปรแกรม"></select><button id="pset" aria-label="ตั้งค่าโปรแกรม">⚙</button><button id="pgo" class="ctl" disabled>▶ โปรแกรม</button></div>
+<div id="prow" class="row"><select id="psel" aria-label="เลือกโปรแกรม"></select><button id="pset" aria-label="เมนูตั้งค่า">⚙</button><button id="pgo" class="ctl" disabled>▶ โปรแกรม</button></div>
 </div>
 
 <style>
@@ -157,6 +157,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div class="row"><button id="disc" disabled>ตัดการเชื่อมต่อ</button></div>
 <h2>Log</h2>
 <div id="log"></div>
+<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v14</div>
 </div></div>
 
 <script>
@@ -177,13 +178,15 @@ const log=s=>{const l=$('log');l.textContent=(new Date().toLocaleTimeString()+' 
 const warn=s=>{$('warn').style.display=s?'block':'none';$('warn').textContent=s||''};
 const mmss=s=>Math.floor(s/60)+':'+String(Math.max(0,s)%60).padStart(2,'0');
 const nextSeq=()=>{const v=seq;seq=seq>=200?0:seq+1;return v};
+const onEv=(t,ev,fn)=>{if(t.addEventListener)t.addEventListener(ev,fn);else t['on'+ev]=fn};
+const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 async function enc(plain){
   const p=new Uint8Array(16),n=16-plain.length;p.set(plain);p.fill(n,plain.length);
   return new Uint8Array(await crypto.subtle.encrypt({name:'AES-CBC',iv:new Uint8Array(16)},aesKey,p)).slice(0,16);
 }
-function write(ch,bytes){wq=wq.then(()=>ch.writeValue(bytes)).catch(e=>log('เขียนไม่สำเร็จ: '+e.message));return wq}
+function write(ch,bytes){wq=wq.then(()=>ch.writeValue?ch.writeValue(bytes):ch.writeValueWithResponse(bytes)).catch(e=>log('เขียนไม่สำเร็จ: '+e.message));return wq}
 async function sendCmd(plain){write(chC,await enc(plain))}
 function queueCmd(name,body){if(body[2]===4)queue=queue.filter(c=>c.body[2]!==4);queue.push({name,body})}
 function onTick(){
@@ -408,7 +411,7 @@ setInterval(paintHR,3000);
 async function hrSetup(){
   const sv=await (await hrDev.gatt.connect()).getPrimaryService('heart_rate');
   const ch=await sv.getCharacteristic('heart_rate_measurement');
-  ch.oncharacteristicvaluechanged=e=>{const v=e.target.value,f=v.getUint8(0);onHR(f&1?v.getUint16(1,true):v.getUint8(1),'strap')};
+  onEv(ch,'characteristicvaluechanged',e=>{const v=e.target.value,f=v.getUint8(0);onHR(f&1?v.getUint16(1,true):v.getUint8(1),'strap')});
   await ch.startNotifications();
   log('เชื่อมต่อสายคาดอก: '+(hrDev.name||'-'));$('hrconn').textContent='♥ เชื่อมต่อแล้ว: '+(hrDev.name||'สายคาดอก');
 }
@@ -422,11 +425,11 @@ async function hrLost(){
 }
 let hrBusy=false;
 async function connectHR(){
-  if(!navigator.bluetooth){warn('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth');return}
+  if(!navigator.bluetooth){noBT();return}
   if(hrBusy)return;hrBusy=true;
   try{
     hrDev=await navigator.bluetooth.requestDevice({filters:[{services:['heart_rate']}]});
-    hrDev.ongattserverdisconnected=hrLost;
+    onEv(hrDev,'gattserverdisconnected',hrLost);
     $('hrb').textContent='♥ …';
     await hrSetup();
   }catch(e){warn('ต่อสายคาดอกไม่สำเร็จ: '+e.message);log('HR ผิดพลาด: '+e.message);paintHR()}
@@ -483,7 +486,7 @@ function beep(n=1,f=880){
 function startProgram(){
   const p=curProg();
   if(p.key==='hr'&&!hrOK()){warn('ยังไม่มีชีพจร — กดปุ่ม ♥ เพื่อเชื่อมต่อสายคาดอกก่อน');return}
-  try{ac=ac||new AudioContext();ac.resume()}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   sess=speeds();
   {const z=zone();sess.hr=Math.max(z.smin,Math.min(z.smax,sess.wf))}
   ctl=null;
@@ -573,6 +576,12 @@ function enable(on){
   $('conn').hidden=on;$('status').hidden=!on;
 }
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function noBT(){
+  if(!IOS){warn('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth — ใช้ Chrome บน Android/PC หรือแอป Bluefy บน iPad และเปิดผ่าน https');return}
+  const u=location.origin+location.pathname;
+  warn('บน iPad/iPhone ให้เปิดลิงก์นี้ในแอป Bluefy (ฟรีใน App Store): '+u);
+  try{navigator.clipboard.writeText(u).then(()=>warn('คัดลอกลิงก์แล้ว — เปิดแอป Bluefy (ฟรีใน App Store) แล้ววางลิงก์ในช่องที่อยู่: '+u),()=>{})}catch(e){}
+}
 let busy=false,manual=false;
 async function connect(){
   if(busy)return;busy=true;
@@ -580,18 +589,18 @@ async function connect(){
     warn('');
     aesKey=await crypto.subtle.importKey('raw',KEY,'AES-CBC',false,['encrypt']);
     dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'Runner'},{services:[SVC]}],optionalServices:[SVC]});
-    dev.ongattserverdisconnected=lost;
+    onEv(dev,'gattserverdisconnected',lost);
     $('conn').textContent='กำลังเชื่อมต่อ…';
     const srv=await (await dev.gatt.connect()).getPrimaryService(SVC);
     [chK,chN,chC]=await Promise.all([5,6,7].map(n=>srv.getCharacteristic(U(n))));
-    chN.oncharacteristicvaluechanged=onData;
+    onEv(chN,'characteristicvaluechanged',onData);
     await chN.startNotifications();log('เปิด notify แล้ว');
     await wait(300);
     await write(chK,new Uint8Array([0x88]));log('ส่ง 88 แล้ว');
     queue=[];pending=null;seq=0;
     queueCmd('INFO1',[1,0]);queueCmd('INFO2',[2,0]);
     tick=setInterval(onTick,120);poll=setInterval(onPoll,500);
-    try{lock=await navigator.wakeLock.request('screen')}catch(e){}
+    try{if(navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}
     $('dname').textContent=dev.name||'ลู่วิ่ง';
     $('st').textContent='เชื่อมต่อแล้ว: '+dev.name+' · จำกัดความเร็วสูงสุด 15 กม./ชม.';
     enable(true);
@@ -609,11 +618,10 @@ function lost(){
 }
 
 $('conn').onclick=()=>{
-  if(!navigator.bluetooth){warn('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth — ใช้ Chrome บน Android และเปิดผ่าน https');return}
+  if(!navigator.bluetooth){noBT();return}
   connect();
 };
 $('disc').onclick=async()=>{if(dev&&dev.gatt.connected){STOP();await wait(600);manual=true;dev.gatt.disconnect()}$('sheet').hidden=true};
-$('gear').onclick=()=>{$('sheet').hidden=false};
 $('hrb').onclick=()=>{if(hrDev&&hrDev.gatt.connected)$('sheet').hidden=false;else connectHR()};
 $('hrconn').onclick=connectHR;
 $('close').onclick=()=>{$('sheet').hidden=true};
@@ -635,7 +643,7 @@ $('pset').onclick=openSet;
 $('psel').addEventListener('change',()=>{const k=$('psel').value;if(k==='custom'||k==='walk'||k==='hr'||k==='c25k')openSet()});
 $('c25grid').onclick=e=>{const b=e.target.closest('button');if(!b||prog)return;c25sel=b.dataset.k;store.set('tm_c25k',c25sel);fillSel()};
 $('c25mark').onclick=()=>{if(prog)return;const k=c25cur().key,i=done.indexOf(k);if(i>=0)done.splice(i,1);else done.push(k);store.set('tm_done',done);c25sel=k;store.set('tm_c25k',k);fillSel()};
-document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&dev&&dev.gatt.connected){try{lock=await navigator.wakeLock.request('screen')}catch(e){}}if(document.hidden&&chC&&state>=2&&state<=6){sendCmd(new Uint8Array([3,1,3,nextSeq()]));log('ออกจากหน้าจอ → STOP');if(prog)endProgram(false)}});
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&dev&&dev.gatt.connected){try{if(navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}}if(document.hidden&&chC&&state>=2&&state<=6){sendCmd(new Uint8Array([3,1,3,nextSeq()]));log('ออกจากหน้าจอ → STOP');if(prog)endProgram(false)}});
 
 showProf();showZone();fillSel();showHist();
 }

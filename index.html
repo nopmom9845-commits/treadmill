@@ -157,7 +157,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div class="row"><button id="disc" disabled>ตัดการเชื่อมต่อ</button></div>
 <h2>Log</h2>
 <div id="log"></div>
-<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v14</div>
+<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v15</div>
 </div></div>
 
 <script>
@@ -322,9 +322,12 @@ function kcalTick(lv){
 }
 // ===== ข้อมูลส่วนตัว (เก็บในเครื่องนี้เท่านั้น) =====
 let prof=store.get('tm_prof',{bday:'',sex:'',wt:''}),wlog=store.get('tm_wlog',[]);
-// ความชันจริง (%) ของระดับ 0–15 วัดด้วย phyphox บนสายพาน 19 ธ.ค. 2026: ลู่เริ่มยกที่ระดับ 11, สูงสุด ~1.3%
-const SPCT_DEF=[0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.4,0.7,1.0,1.3];
+// ความชันจริง (%) ของระดับ 0–15 วัดด้วย phyphox วางบนสายพาน 20 ธ.ค. 2026 (ขาลงทีละระดับ): 0–2 ≈ 0%, จากระดับ 3 เพิ่ม ~0.28%/ระดับ, สูงสุด ~3.5%
+const SPCT_DEF=[0,0,0,0.1,0.4,0.6,0.9,1.1,1.4,1.7,1.9,2.2,2.5,2.8,3.1,3.5];
+// ค่าเริ่มต้นเดิมของ v12–v14 (วัด 19 ธ.ค. วางเครื่องไม่ดี ได้ค่าต่ำเกินจริง) — ถ้าผู้ใช้ยังใช้ชุดนี้อยู่ ให้เปลี่ยนเป็นชุดใหม่
+const SPCT_V12=[0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.4,0.7,1,1.3];
 const okTab=a=>Array.isArray(a)&&a.length===16&&a.every(x=>Number.isFinite(+x)&&+x>=0&&+x<=45);
+if(okTab(prof.spct)&&prof.spct.every((v,i)=>+v===SPCT_V12[i])){prof.spct=SPCT_DEF.slice();store.set('tm_prof',prof)}
 if(!okTab(prof.spct)){
   // ย้ายค่าเก่า: ถ้าเคยตั้ง "ชัน 1 ระดับ = x%" เองไว้ (ไม่ใช่ค่าเริ่มต้น 1) แปลงเป็นตารางเส้นตรง ไม่งั้นใช้ค่าที่วัดจริง
   const g=+prof.gpl;prof.spct=(g>0&&g!==1)?SPCT_DEF.map((_,i)=>Math.round(i*g*10)/10):SPCT_DEF.slice();

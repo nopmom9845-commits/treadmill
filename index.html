@@ -30,10 +30,11 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 #status{flex:1;display:flex;align-items:center;gap:6px;font-size:14px;overflow:hidden;white-space:nowrap}
 #status b{color:var(--acc)}
 #hrb{flex:0 0 auto;min-width:64px;font-size:16px;padding:0 10px}
+#ubtn{flex:0 1 auto;max-width:30%;font-size:14px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hrb.lo{background:var(--walk);color:#001a33}#hrb.in{background:var(--acc);color:#002a17}#hrb.hi{background:var(--run);color:#1c0f00}#hrb.cap{background:var(--red);color:#fff}
 #warn{display:none;background:var(--red);color:#fff;padding:6px 10px;border-radius:10px;font-size:14px;flex:0 0 auto}
 </style>
-<div id="top"><button id="conn">เชื่อมต่อลู่วิ่ง</button><div id="status" hidden><b>●</b><span id="dname">-</span>·<span id="state">-</span></div><button id="hrb" aria-label="ชีพจร">♥ ต่อ</button></div>
+<div id="top"><button id="conn">เชื่อมต่อลู่วิ่ง</button><div id="status" hidden><b>●</b><span id="dname">-</span>·<span id="state">-</span></div><button id="ubtn" aria-label="ผู้ใช้">👤 <span id="uname"></span></button><button id="hrb" aria-label="ชีพจร">♥ ต่อ</button></div>
 <div id="warn" role="alert"></div>
 
 <style>
@@ -107,6 +108,12 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 </style>
 <div id="sheet" hidden><div id="panel" role="dialog" aria-label="เมนู">
 <div class="shd"><b>เมนู</b><button id="close" style="padding:0 18px">ปิด ✕</button></div>
+<h2 id="userh">ผู้ใช้</h2>
+<div class="row g2">
+<div><label for="usel">ผู้ใช้ที่ใช้อยู่</label><select id="usel"></select></div>
+<div><label for="unew">เพิ่มผู้ใช้ใหม่</label><div style="display:flex;gap:6px"><input id="unew" maxlength="20" placeholder="ชื่อ" autocomplete="off"><button id="uadd" style="padding:0 12px;flex:0 0 auto">เพิ่ม</button></div></div>
+</div>
+<div id="uinfo" style="font-size:13px;color:var(--mut);margin-top:6px">ข้อมูลส่วนตัว ประวัติ น้ำหนัก ความคืบหน้า C25K และค่าตั้งความเร็ว/ชีพจรด้านล่าง เป็นของผู้ใช้ที่เลือก</div>
 <h2>ความเร็วในโปรแกรม (กม./ชม.)</h2>
 <div class="row g3">
 <div><label for="vwf">เดินเร็ว</label><input id="vwf" type="number" min="1" max="15" step="0.5" value="5"></div>
@@ -152,12 +159,21 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div class="row" style="margin-top:6px"><button id="hrconn">♥ เชื่อมต่อสายคาดอก</button></div>
 <h2>ประวัติ</h2>
 <div id="hist">ยังไม่มี</div>
+<h2 id="synch">ซิงก์ iPad / Android (Google Sheet)</h2>
+<div class="row">
+<div><label for="surl">URL ของ Apps Script (Web app)</label><input id="surl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div>
+<div><label for="stok">รหัสซิงก์</label><input id="stok" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+</div>
+<div class="row g3" style="margin-top:6px"><button id="ssync">ซิงก์ตอนนี้</button><button id="sexp">ส่งออกไฟล์</button><button id="simp">นำเข้าไฟล์</button></div>
+<input id="sfile" type="file" accept=".json,application/json" hidden>
+<div id="sst" style="font-size:13px;color:var(--mut);margin-top:6px"></div>
+<div id="simpok" class="row g2" hidden style="margin-top:6px"><button id="simpy">ยืนยันนำเข้า</button><button id="simpn">ยกเลิก</button></div>
 <h2>การเชื่อมต่อ</h2>
 <div id="st" style="font-size:13px;color:var(--mut);margin-bottom:6px">ยังไม่เชื่อมต่อ · จำกัดความเร็วสูงสุด 15 กม./ชม.</div>
 <div class="row"><button id="disc" disabled>ตัดการเชื่อมต่อ</button></div>
 <h2>Log</h2>
 <div id="log"></div>
-<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v15</div>
+<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v16</div>
 </div></div>
 
 <script>
@@ -180,7 +196,31 @@ const mmss=s=>Math.floor(s/60)+':'+String(Math.max(0,s)%60).padStart(2,'0');
 const nextSeq=()=>{const v=seq;seq=seq>=200?0:seq+1;return v};
 const onEv=(t,ev,fn)=>{if(t.addEventListener)t.addEventListener(ev,fn);else t['on'+ev]=fn};
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const raw={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+// ===== หลายผู้ใช้ (v16): ข้อมูลส่วนตัวแยกต่อผู้ใช้ เก็บเป็น <key>@<ชื่อ> =====
+const UKEYS=['tm_prof','tm_wlog','tm_hist','tm_done','tm_donet','tm_c25k','tm_hr','tm_speed','tm_sel','tm_meta'];
+const SKEY={prof:'tm_prof',wlog:'tm_wlog',hist:'tm_hist',done:'tm_done',donet:'tm_donet',c25k:'tm_c25k',hr:'tm_hr',speed:'tm_speed',sel:'tm_sel',meta:'tm_meta'};
+const LWW={tm_prof:'prof',tm_hr:'hr',tm_speed:'speed',tm_sel:'sel',tm_c25k:'c25k',tm_wlog:'wlog'};
+let users=raw.get('tm_users',null);
+if(!Array.isArray(users)||!users.length){ // ย้ายข้อมูลเดิม (v15 ลงมา) เป็นของผู้ใช้คนแรก "แนน"
+  users=['แนน'];UKEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null){try{localStorage.setItem(k+'@แนน',v)}catch(e){}raw.del(k)}});
+  raw.set('tm_users',users);raw.set('tm_user','แนน');
+}
+let UID=raw.get('tm_user',users[0]);if(!users.includes(UID))UID=users[0];
+const ukey=(k,u=UID)=>UKEYS.includes(k)?k+'@'+u:k;
+let SYNC=Object.assign({url:'',tok:'',last:0,dirty:false},raw.get('tm_sync',{})),syncT=null,syncBusy=false;
+const store={get(k,d){return raw.get(ukey(k),d)},set(k,v){
+  const kk=ukey(k),old=localStorage.getItem(kk),nv=JSON.stringify(v);
+  if(old===nv)return;
+  const now=Date.now();
+  if(LWW[k]&&old!==null){const m=raw.get(ukey('tm_meta'),{});m[LWW[k]]=now;raw.set(ukey('tm_meta'),m)}
+  if(k==='tm_done'){let o=[];try{o=JSON.parse(old)||[]}catch(e){}const n=v||[],dt=raw.get(ukey('tm_donet'),{});
+    n.filter(x=>!o.includes(x)).forEach(x=>dt[x]=[1,now]);o.filter(x=>!n.includes(x)).forEach(x=>dt[x]=[0,now]);raw.set(ukey('tm_donet'),dt)}
+  raw.set(kk,v);
+  if(UKEYS.includes(k))syncSoon();
+}};
+const DEFV={};['vwf','vw','vr','age','hmax','hdur','zlo','zhi','zcap','hsmin','hsmax'].forEach(i=>DEFV[i]=$(i).value);
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function enc(plain){
   const p=new Uint8Array(16),n=16-plain.length;p.set(plain);p.fill(n,plain.length);
@@ -221,6 +261,7 @@ function onData(e){
   if(pending&&cnt===pending.seq){log('ตอบรับ '+pending.name);pending=null}
   if(d[0]!==3){log('รับ '+d.join(','));return}
   const ps=state;state=d[2];updatePP();
+  if(ps!==state&&SYNC.dirty&&!running())syncSoon();
   if(state===2&&!(ps>=2&&ps<=6||ps===65)){kc=0;kcT=0}
   $('state').textContent=STATES[state]??('สถานะ '+state);
   if(state===2&&d.length===5){$('state').textContent='นับถอยหลัง '+d[3];return}
@@ -271,8 +312,9 @@ PROGS.push({key:'hr',name:'ลดน้ำหนัก: คุมชีพจร
 PROGS.push({key:'walk',name:'เดินเร็ว (วันพัก)',build:()=>[{t:'wf',sec:Math.round(num('wd',5,90,30)*60)}]});
 PROGS.push({key:'custom',name:'ตั้งเอง: วิ่ง/เดิน สลับ',build:()=>wrap(parse(`r${num('cr',0.5,30,2)} w${num('cwk',0.5,10,2)} x${Math.round(num('cn',1,20,6))}`),num('cw',0,15,5),num('cc',0,15,5))});
 
+const HMAX=100;
 const LAB={wf:'เดินเร็ว',w:'เดินพัก',r:'วิ่ง',hr:'คุมชีพจร'},COL={wf:'var(--acc)',w:'var(--walk)',r:'var(--run)',hr:'#b98cff'};
-let done=store.get('tm_done',[]),hist=store.get('tm_hist',[]),prog=null,sess,ac,ptimer;
+let done=store.get('tm_done',[]),hist=normHist(store.get('tm_hist',[])),prog=null,sess,ac,ptimer;
 
 const clampV=(v,d)=>{v=Math.round((+v||d)*10);return Math.min(MAX,Math.max(MIN,v))};
 function speeds(){return{wf:clampV($('vwf').value,5),w:clampV($('vw').value,4.5),r:clampV($('vr').value,6.5)}}
@@ -327,12 +369,16 @@ const SPCT_DEF=[0,0,0,0.1,0.4,0.6,0.9,1.1,1.4,1.7,1.9,2.2,2.5,2.8,3.1,3.5];
 // ค่าเริ่มต้นเดิมของ v12–v14 (วัด 19 ธ.ค. วางเครื่องไม่ดี ได้ค่าต่ำเกินจริง) — ถ้าผู้ใช้ยังใช้ชุดนี้อยู่ ให้เปลี่ยนเป็นชุดใหม่
 const SPCT_V12=[0,0,0,0,0,0,0,0,0,0,0.1,0.1,0.4,0.7,1,1.3];
 const okTab=a=>Array.isArray(a)&&a.length===16&&a.every(x=>Number.isFinite(+x)&&+x>=0&&+x<=45);
-if(okTab(prof.spct)&&prof.spct.every((v,i)=>+v===SPCT_V12[i])){prof.spct=SPCT_DEF.slice();store.set('tm_prof',prof)}
+function normProf(){
+if(!prof||typeof prof!=='object')prof={bday:'',sex:'',wt:''};
+if(okTab(prof.spct)&&prof.spct.every((v,i)=>+v===SPCT_V12[i])){prof.spct=SPCT_DEF.slice();raw.set(ukey('tm_prof'),prof)}
 if(!okTab(prof.spct)){
   // ย้ายค่าเก่า: ถ้าเคยตั้ง "ชัน 1 ระดับ = x%" เองไว้ (ไม่ใช่ค่าเริ่มต้น 1) แปลงเป็นตารางเส้นตรง ไม่งั้นใช้ค่าที่วัดจริง
   const g=+prof.gpl;prof.spct=(g>0&&g!==1)?SPCT_DEF.map((_,i)=>Math.round(i*g*10)/10):SPCT_DEF.slice();
-  delete prof.gpl;store.set('tm_prof',prof);
+  delete prof.gpl;raw.set(ukey('tm_prof'),prof);
 }
+}
+normProf();
 const pctOf=lv=>{const v=+prof.spct[Math.max(0,Math.min(15,lv|0))];return Number.isFinite(v)?v:0};
 const pctTxt=lv=>{const v=pctOf(lv);return (Math.round(v*10)/10).toFixed(1)+'%'};
 const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
@@ -541,15 +587,15 @@ function endProgram(ok){
   clearInterval(ptimer);
   if(ok){STOPCMD();beep(3,1040);if(prog.key.startsWith('c25k-')){if(!done.includes(prog.key)){done.push(prog.key);store.set('tm_done',done)}c25sel=null;store.set('tm_c25k',null)}}
   if(prog.started){
-    hist.unshift({d:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),n:prog.name,ok,sec:last.sec,dist:last.dist,kcal:last.kcal,hr:prog.hrN?Math.round(prog.hrSum/prog.hrN):0,inz:prog.key==='hr'?prog.inz:0,g:prog.guards||0,wt:prof.wt?+prof.wt:0});
-    hist=hist.slice(0,30);store.set('tm_hist',hist);
+    hist.unshift({t:Date.now(),d:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),n:prog.name,ok,sec:last.sec,dist:last.dist,kcal:last.kcal,hr:prog.hrN?Math.round(prog.hrSum/prog.hrN):0,inz:prog.key==='hr'?prog.inz:0,g:prog.guards||0,wt:prof.wt?+prof.wt:0});
+    hist=hist.slice(0,HMAX);store.set('tm_hist',hist);
   }
   log((ok?'จบโปรแกรม: ':'หยุดโปรแกรม: ')+prog.name);
   prog=null;ctl=null;$('seg').hidden=true;$('pgo').textContent='▶ โปรแกรม';$('pgo').disabled=!(dev&&dev.gatt.connected);$('psel').disabled=false;
   fillSel();showHist();
 }
 function showHist(){
-  $('hist').innerHTML=hist.length?hist.map(h=>`<div>${h.ok?'✓':'✗'} ${h.d} · ${h.n}<br>${mmss(h.sec)} · ${h.dist} ม. · ${h.kcal} kcal${h.hr?` · ♥ เฉลี่ย ${h.hr}`:''}${h.inz?` · ในโซน ${mmss(h.inz)}`:''}${h.g?` · พักชีพจร ${h.g} ครั้ง`:''}${h.wt?` · ${h.wt} กก.`:''}</div>`).join(''):'ยังไม่มี';
+  $('hist').innerHTML=hist.length?hist.map(h=>`<div>${h.ok?'✓':'✗'} ${esc(h.d)} · ${esc(h.n)}<br>${mmss(h.sec)} · ${h.dist} ม. · ${h.kcal} kcal${h.hr?` · ♥ เฉลี่ย ${h.hr}`:''}${h.inz?` · ในโซน ${mmss(h.inz)}`:''}${h.g?` · พักชีพจร ${h.g} ครั้ง`:''}${h.wt?` · ${h.wt} กก.`:''}</div>`).join(''):'ยังไม่มี';
 }
 function STOP(){STOPCMD();if(prog)endProgram(false)}
 function bump(dv){
@@ -648,8 +694,149 @@ $('c25grid').onclick=e=>{const b=e.target.closest('button');if(!b||prog)return;c
 $('c25mark').onclick=()=>{if(prog)return;const k=c25cur().key,i=done.indexOf(k);if(i>=0)done.splice(i,1);else done.push(k);store.set('tm_done',done);c25sel=k;store.set('tm_c25k',k);fillSel()};
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&dev&&dev.gatt.connected){try{if(navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}}if(document.hidden&&chC&&state>=2&&state<=6){sendCmd(new Uint8Array([3,1,3,nextSeq()]));log('ออกจากหน้าจอ → STOP');if(prog)endProgram(false)}});
 
-showProf();showZone();fillSel();showHist();
+// ===== หลายผู้ใช้ + ซิงก์ Google Sheet + ไฟล์สำรอง (v16) =====
+function loadUser(){
+  prof=store.get('tm_prof',{bday:'',sex:'',wt:''});normProf();wlog=store.get('tm_wlog',[]);
+  hist=normHist(store.get('tm_hist',[]));done=store.get('tm_done',[]);c25sel=store.get('tm_c25k',null);
+  $('bday').value=prof.bday||'';$('sex').value=prof.sex||'';$('wt').value=prof.wt||'';fillSgrid();
+  const hs=store.get('tm_hr',null)||{};HRSET.forEach(k=>$(k).value=hs[k]!==undefined?hs[k]:DEFV[k]);
+  const sv=store.get('tm_speed',null)||{};$('vwf').value=sv.wf??DEFV.vwf;$('vw').value=sv.w??DEFV.vw;$('vr').value=sv.r??DEFV.vr;
+  renderUsers();showProf();showZone();fillSel();showHist();
+}
+function renderUsers(){
+  $('usel').innerHTML=users.map(u=>`<option value="${esc(u)}">${esc(u)}</option>`).join('');$('usel').value=UID;
+  $('uname').textContent=UID;
+}
+const validName=u=>typeof u==='string'&&u.length>=1&&u.length<=20&&u.trim()===u&&!/[@<>"'&]/.test(u);
+function switchUser(u){
+  if(u===UID)return;
+  if(running()){$('usel').value=UID;warn('เปลี่ยนผู้ใช้ไม่ได้ระหว่างที่ลู่วิ่งทำงาน — หยุดก่อน');return}
+  UID=u;raw.set('tm_user',u);loadUser();log('ผู้ใช้: '+u);
+}
+$('usel').onchange=()=>switchUser($('usel').value);
+$('uadd').onclick=()=>{
+  const u=$('unew').value.trim();
+  if(!validName(u)){warn('ชื่อผู้ใช้ 1–20 ตัวอักษร ห้ามมี @ < > " \' &');return}
+  if(users.includes(u)){warn('มีผู้ใช้ชื่อนี้แล้ว');return}
+  if(running()){warn('เพิ่มผู้ใช้ไม่ได้ระหว่างที่ลู่วิ่งทำงาน — หยุดก่อน');return}
+  warn('');users.push(u);raw.set('tm_users',users);$('unew').value='';switchUser(u);syncSoon();
+};
+$('ubtn').onclick=()=>{$('sheet').hidden=false;$('panel').scrollTop=0};
+
+const DEVICE=IOS?'iPad':/Android/i.test(navigator.userAgent)?'Android':'PC';
+function running(){return !!prog||(state>=2&&state<=6)||state===65}
+function histT(h){
+  if(h.t)return h.t;
+  const m=/(\d{1,2})\/(\d{1,2})\/(\d{2,4})\D+(\d{1,2}):(\d{2})/.exec(h.d||'');if(!m)return 0;
+  let y=+m[3];if(y<100)y+=2500;if(y>2400)y-=543;
+  return new Date(y,+m[2]-1,+m[1],+m[4],+m[5]).getTime();
+}
+function normHist(a){return (Array.isArray(a)?a:[]).filter(h=>h&&typeof h==='object').map(h=>h.t?h:{...h,t:histT(h)})}
+const hkey=h=>[h.t,h.n,h.sec].join('|');
+const obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:null;
+function cleanState(s){
+  s=obj(s)||{};
+  return{prof:obj(s.prof),wlog:(Array.isArray(s.wlog)?s.wlog:[]).filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&Number.isFinite(+x[1])),
+    hist:normHist(s.hist),done:(Array.isArray(s.done)?s.done:[]).filter(x=>typeof x==='string'),donet:obj(s.donet)||{},
+    c25k:typeof s.c25k==='string'?s.c25k:null,hr:obj(s.hr),speed:obj(s.speed),sel:typeof s.sel==='string'?s.sel:null,meta:obj(s.meta)||{}};
+}
+// รวมข้อมูลของผู้ใช้คนเดียวจาก 2 ที่ (a = ในเครื่อง, b = เซิร์ฟเวอร์/ไฟล์): ประวัติ/น้ำหนัก/C25K รวมกัน, ค่าตั้งใช้ค่าที่แก้ล่าสุด (เวลาเท่ากันใช้ของ b)
+function mergeState(a,b){
+  a=cleanState(a);b=cleanState(b);
+  const ma=a.meta,mb=b.meta,r={meta:{}};
+  for(const f of ['prof','hr','speed','sel','c25k']){const ta=+ma[f]||0,tb=+mb[f]||0;r[f]=(b[f]!=null&&(tb>=ta||a[f]==null))?b[f]:a[f];r.meta[f]=Math.max(ta,tb)}
+  const wa=+ma.wlog||0,wb=+mb.wlog||0,W=new Map(),[lo,hi]=wb>=wa?[a,b]:[b,a];
+  [...lo.wlog,...hi.wlog].forEach(x=>W.set(+x[0],[+x[0],+x[1]]));
+  r.wlog=[...W.values()].sort((x,y)=>x[0]-y[0]).slice(-365);r.meta.wlog=Math.max(wa,wb);
+  const H=new Map();[...b.hist,...a.hist].forEach(h=>H.set(hkey(h),h));
+  r.hist=[...H.values()].sort((x,y)=>(y.t||0)-(x.t||0)).slice(0,HMAX);
+  const D={},add=s=>{const dt={...s.donet};s.done.forEach(k=>{if(!Array.isArray(dt[k]))dt[k]=[1,0]});
+    for(const k in dt){const v=dt[k];if(!Array.isArray(v))continue;const o=D[k];if(!o||v[1]>o[1]||(v[1]===o[1]&&v[0]>o[0]))D[k]=[v[0]?1:0,+v[1]||0]}};
+  add(a);add(b);r.donet={};Object.keys(D).sort().forEach(k=>r.donet[k]=D[k]);r.done=Object.keys(r.donet).filter(k=>D[k][0]);
+  return r;
+}
+function userState(u){const s={};for(const f in SKEY)s[f]=raw.get(SKEY[f]+'@'+u,null);return s}
+function putUserState(u,s){for(const f in SKEY)if(s[f]!==null&&s[f]!==undefined)raw.set(SKEY[f]+'@'+u,s[f])}
+const diff=(a,b)=>Object.keys(SKEY).some(f=>JSON.stringify(a[f]??null)!==JSON.stringify(b[f]??null));
+const sst=t=>{$('sst').textContent=t};
+async function api(body){
+  const r=await fetch(SYNC.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,tok:SYNC.tok}),redirect:'follow'});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  let j;try{j=await r.json()}catch(e){throw new Error('URL ไม่ใช่ Apps Script ของแอปนี้')}
+  if(!j||!j.ok)throw new Error((j&&j.err)||'เซิร์ฟเวอร์ตอบผิดรูปแบบ');return j;
+}
+function syncSoon(){
+  if(!SYNC.dirty){SYNC.dirty=true;raw.set('tm_sync',SYNC)}
+  if(!SYNC.url||!SYNC.tok||syncT)return;
+  syncT=setTimeout(()=>{syncT=null;syncNow()},5000);
+}
+async function syncNow(manual){
+  if(!SYNC.url||!SYNC.tok){if(manual)sst('ใส่ URL และรหัสซิงก์ก่อน');return}
+  if(running()){if(manual)sst('จะซิงก์ให้หลังลู่วิ่งหยุด');return}
+  if(syncBusy)return;syncBusy=true;sst('กำลังซิงก์…');
+  try{
+    let changedCur=false;
+    for(let round=0;;round++){
+      const p=await api({op:'pull'}),R=obj(p.users)||{},out={};
+      const names=[...new Set([...users,...Object.keys(R).filter(validName)])];
+      for(const u of names){
+        const loc=users.includes(u)?userState(u):null,rem=R[u]&&R[u].s?R[u].s:null,m=mergeState(loc,rem);
+        if(!loc||diff(loc,m)){putUserState(u,m);if(u===UID)changedCur=true}
+        if(!rem||diff(rem,m))out[u]={rev:R[u]?+R[u].rev||0:0,s:m};
+      }
+      users=names;raw.set('tm_users',users);
+      if(!Object.keys(out).length)break;
+      const q=await api({op:'push',device:DEVICE,users:out});
+      if(!(q.conflicts||[]).length)break;
+      if(round>=2)throw new Error('มีอีกเครื่องกำลังซิงก์ ลองใหม่อีกครั้ง');
+    }
+    SYNC.dirty=false;SYNC.last=Date.now();raw.set('tm_sync',SYNC);
+    if(changedCur&&!running())loadUser();else renderUsers();
+    sst('ซิงก์แล้ว '+new Date(SYNC.last).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})+' · ผู้ใช้ '+users.length+' คน');
+    log('ซิงก์สำเร็จ ('+DEVICE+')');
+  }catch(e){sst('ซิงก์ไม่สำเร็จ: '+e.message+' — ข้อมูลในเครื่องยังอยู่ครบ จะลองใหม่ครั้งหน้า');log('ซิงก์ไม่สำเร็จ: '+e.message)}
+  syncBusy=false;
+}
+let impData=null;
+function setupSync(){
+  $('surl').value=SYNC.url;$('stok').value=SYNC.tok;
+  const save=()=>{const u=$('surl').value.trim();
+    if(u&&!/^https:\/\//.test(u)){sst('URL ต้องขึ้นต้นด้วย https://');return}
+    SYNC.url=u;SYNC.tok=$('stok').value.trim();raw.set('tm_sync',SYNC);if(SYNC.url&&SYNC.tok)syncNow(true)};
+  $('surl').addEventListener('change',save);$('stok').addEventListener('change',save);
+  $('ssync').onclick=()=>syncNow(true);
+  sst(!SYNC.url||!SYNC.tok?'ยังไม่ได้ตั้งค่า — ดูวิธีตั้งในคู่มือ หัวข้อ "ซิงก์ iPad/Android"':SYNC.last?'ซิงก์ล่าสุด '+new Date(SYNC.last).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}):'ยังไม่เคยซิงก์');
+  $('sexp').onclick=async()=>{
+    const data={app:'runner-sync',v:1,at:Date.now(),device:DEVICE,users:{}};users.forEach(u=>data.users[u]={s:userState(u)});
+    const name='runner-backup-'+new Date().toISOString().slice(0,10)+'.json',blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+    try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});sst('ส่งออกแล้ว: '+name);return}}
+    catch(e){if(e&&e.name==='AbortError')return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);sst('ดาวน์โหลดแล้ว: '+name);
+  };
+  $('simp').onclick=()=>{$('sfile').value='';$('sfile').click()};
+  $('sfile').onchange=async()=>{
+    const f=$('sfile').files[0];if(!f)return;
+    try{
+      const d=JSON.parse(await f.text());if(!d||d.app!=='runner-sync'||!obj(d.users))throw 0;
+      const msg=[];
+      for(const u in d.users){if(!validName(u))throw 0;
+        const loc=users.includes(u)?userState(u):null,m=mergeState(loc,d.users[u]&&d.users[u].s),lc=cleanState(loc);
+        msg.push(`${u}${loc?'':' (ผู้ใช้ใหม่)'}: ประวัติ +${Math.max(0,m.hist.length-lc.hist.length)}, C25K +${Math.max(0,m.done.length-lc.done.length)}, น้ำหนัก +${Math.max(0,m.wlog.length-lc.wlog.length)}`)}
+      impData=d;$('simpok').hidden=false;sst('ไฟล์ '+f.name+' — '+msg.join(' · ')+' · กด "ยืนยันนำเข้า" เพื่อรวมข้อมูล');
+    }catch(e){impData=null;$('simpok').hidden=true;sst('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอปนี้ หรือไฟล์เสียหาย — ไม่ได้นำเข้า')}
+  };
+  $('simpy').onclick=()=>{
+    if(!impData)return;if(running()){sst('นำเข้าไม่ได้ระหว่างที่ลู่วิ่งทำงาน');return}
+    for(const u in impData.users){const loc=users.includes(u)?userState(u):null;putUserState(u,mergeState(loc,impData.users[u]&&impData.users[u].s));if(!users.includes(u))users.push(u)}
+    raw.set('tm_users',users);impData=null;$('simpok').hidden=true;loadUser();sst('นำเข้าแล้ว');syncSoon();
+  };
+  $('simpn').onclick=()=>{impData=null;$('simpok').hidden=true;sst('ยกเลิกการนำเข้า')};
+  if(SYNC.url&&SYNC.tok)setTimeout(()=>syncNow(),1500);
+}
+loadUser();setupSync();
 }
 </script>
 </body>
 </html>
+

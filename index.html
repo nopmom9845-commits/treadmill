@@ -104,10 +104,11 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 #hist{font-size:13px;color:var(--mut)}#hist div{padding:5px 0;border-bottom:1px solid #262626}
 #log{background:#000;color:#7c7;font:11px/1.4 monospace;padding:8px;border-radius:8px;height:160px;overflow:auto;white-space:pre-wrap}
 #sheet button{min-height:48px}
-.shd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.shd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:-12px -14px 6px;padding:12px 14px 8px;position:sticky;top:-12px;background:#161616;z-index:1}
+#stop2{flex:1;max-width:220px;background:var(--red);color:#fff;font-size:18px}
 </style>
 <div id="sheet" hidden><div id="panel" role="dialog" aria-label="เมนู">
-<div class="shd"><b>เมนู</b><button id="close" style="padding:0 18px">ปิด ✕</button></div>
+<div class="shd"><b>เมนู</b><button id="stop2" hidden>STOP</button><button id="close" style="padding:0 18px">ปิด ✕</button></div>
 <h2 id="userh">ผู้ใช้</h2>
 <div class="row g2">
 <div><label for="usel">ผู้ใช้ที่ใช้อยู่</label><select id="usel"></select></div>
@@ -173,7 +174,7 @@ select,input{font:inherit;font-size:16px;background:#222;color:var(--ink);border
 <div class="row"><button id="disc" disabled>ตัดการเชื่อมต่อ</button></div>
 <h2>Log</h2>
 <div id="log"></div>
-<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v16</div>
+<div id="ver" style="text-align:center;font-size:12px;color:var(--mut);margin:14px 0 4px">Runner v17</div>
 </div></div>
 
 <script>
@@ -188,6 +189,7 @@ const STATES={0:'พร้อม',1:'กุญแจนิรภัยหลุ�
 let dev,chK,chN,chC,aesKey,wq=Promise.resolve();
 let seq=0,queue=[],pending=null,tries=0,ticks=0,tick,poll,lock;
 let cur=0,target=0,slope=0,state=-1,last={sec:0,dist:0,kcal:0};
+let setT=0,curT=0,hideT=0; // เวลาที่สั่งความเร็วล่าสุด, เวลาที่ความเร็วจริงเปลี่ยนล่าสุด, เฝ้าหยุดหลังปิดจอถึงเวลานี้
 const $=i=>document.getElementById(i);
 const hex=a=>[...a].map(b=>b.toString(16).padStart(2,'0')).join(' ');
 const log=s=>{const l=$('log');l.textContent=(new Date().toLocaleTimeString()+' '+s+'\n'+l.textContent).slice(0,8000)};
@@ -198,9 +200,9 @@ const onEv=(t,ev,fn)=>{if(t.addEventListener)t.addEventListener(ev,fn);else t['o
 const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const raw={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 // ===== หลายผู้ใช้ (v16): ข้อมูลส่วนตัวแยกต่อผู้ใช้ เก็บเป็น <key>@<ชื่อ> =====
-const UKEYS=['tm_prof','tm_wlog','tm_hist','tm_done','tm_donet','tm_c25k','tm_hr','tm_speed','tm_sel','tm_meta'];
-const SKEY={prof:'tm_prof',wlog:'tm_wlog',hist:'tm_hist',done:'tm_done',donet:'tm_donet',c25k:'tm_c25k',hr:'tm_hr',speed:'tm_speed',sel:'tm_sel',meta:'tm_meta'};
-const LWW={tm_prof:'prof',tm_hr:'hr',tm_speed:'speed',tm_sel:'sel',tm_c25k:'c25k',tm_wlog:'wlog'};
+const UKEYS=['tm_prof','tm_wlog','tm_hist','tm_done','tm_donet','tm_c25k','tm_hr','tm_speed','tm_sel','tm_cust','tm_meta'];
+const SKEY={prof:'tm_prof',wlog:'tm_wlog',hist:'tm_hist',done:'tm_done',donet:'tm_donet',c25k:'tm_c25k',hr:'tm_hr',speed:'tm_speed',sel:'tm_sel',cust:'tm_cust',meta:'tm_meta'};
+const LWW={tm_prof:'prof',tm_hr:'hr',tm_speed:'speed',tm_sel:'sel',tm_c25k:'c25k',tm_wlog:'wlog',tm_cust:'cust'};
 let users=raw.get('tm_users',null);
 if(!Array.isArray(users)||!users.length){ // ย้ายข้อมูลเดิม (v15 ลงมา) เป็นของผู้ใช้คนแรก "แนน"
   users=['แนน'];UKEYS.forEach(k=>{const v=localStorage.getItem(k);if(v!==null){try{localStorage.setItem(k+'@แนน',v)}catch(e){}raw.del(k)}});
@@ -213,13 +215,13 @@ const store={get(k,d){return raw.get(ukey(k),d)},set(k,v){
   const kk=ukey(k),old=localStorage.getItem(kk),nv=JSON.stringify(v);
   if(old===nv)return;
   const now=Date.now();
-  if(LWW[k]&&old!==null){const m=raw.get(ukey('tm_meta'),{});m[LWW[k]]=now;raw.set(ukey('tm_meta'),m)}
+  if(LWW[k]){const m=raw.get(ukey('tm_meta'),{});m[LWW[k]]=now;raw.set(ukey('tm_meta'),m)}
   if(k==='tm_done'){let o=[];try{o=JSON.parse(old)||[]}catch(e){}const n=v||[],dt=raw.get(ukey('tm_donet'),{});
     n.filter(x=>!o.includes(x)).forEach(x=>dt[x]=[1,now]);o.filter(x=>!n.includes(x)).forEach(x=>dt[x]=[0,now]);raw.set(ukey('tm_donet'),dt)}
   raw.set(kk,v);
   if(UKEYS.includes(k))syncSoon();
 }};
-const DEFV={};['vwf','vw','vr','age','hmax','hdur','zlo','zhi','zcap','hsmin','hsmax'].forEach(i=>DEFV[i]=$(i).value);
+const DEFV={};['vwf','vw','vr','age','hmax','hdur','zlo','zhi','zcap','hsmin','hsmax','wd','cw','cr','cwk','cn','cc'].forEach(i=>DEFV[i]=$(i).value);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function enc(plain){
@@ -244,12 +246,13 @@ function onTick(){
 function onPoll(){if(!pending&&queue.length===0)sendCmd(new Uint8Array([3,1,5,nextSeq()]))}
 
 const slpTxt=lv=>`${lv} (${pctTxt(lv)})`;
-const START=(v=MIN)=>queueCmd('START',[3,3,1,v,slope]);
+const START=(v=MIN)=>{target=v;setT=Date.now();queueCmd('START',[3,3,1,v,slope])};
+const isSpd=c=>!!c&&c.body[0]===3&&c.body[1]===3;
 const STOPCMD=()=>{queue=[];pending=null;queueCmd('STOP',[3,1,3])};
 const PAUSE=()=>queueCmd('PAUSE',[3,1,2]);
 function setSpeed(v){
   v=Math.round(Math.min(MAX,Math.max(MIN,v)));
-  target=v;queueCmd('SPEED '+(v/10).toFixed(1),[3,3,4,v,slope]);
+  target=v;setT=Date.now();queueCmd('SPEED '+(v/10).toFixed(1),[3,3,4,v,slope]);
 }
 function setSlope(v){slope=Math.max(0,Math.min(15,v));queueCmd('SLOPE '+slope,[3,3,4,target||cur||MIN,slope])}
 
@@ -262,11 +265,16 @@ function onData(e){
   if(d[0]!==3){log('รับ '+d.join(','));return}
   const ps=state;state=d[2];updatePP();
   if(ps!==state&&SYNC.dirty&&!running())syncSoon();
+  if(document.hidden&&Date.now()<hideT&&state>=2&&state<=4&&!pending&&!queue.length){log('สายพานยังวิ่งหลังปิดจอ → STOP');STOPCMD()}
   if(state===2&&!(ps>=2&&ps<=6||ps===65)){kc=0;kcT=0}
   $('state').textContent=STATES[state]??('สถานะ '+state);
   if(state===2&&d.length===5){$('state').textContent='นับถอยหลัง '+d[3];return}
   if(d.length>=16){
+    if(cur!==d[3])curT=Date.now();
     cur=d[3];
+    // จำความเร็วเป้าหมายให้ตรงกับลู่จริงเสมอ (ผู้ใช้อาจหยุด/ปรับที่ตัวเครื่อง) — ลู่รายงานสถานะ 4 ทั้งที่ยังเร่งอยู่ จึงรอให้ความเร็วนิ่ง 2 วินาทีก่อน
+    if(state===0||state===1||state===6||state===8||state===10)target=0;
+    else if((state===3||state===4)&&!isSpd(pending)&&!queue.some(isSpd)&&Date.now()-setT>3000&&Date.now()-curT>2000)target=cur;
     $('spd').textContent=(cur/10).toFixed(1);
     $('slp').dataset.lv=d[5];$('slp').textContent=slpTxt(d[5]);
     if(!queue.some(c=>c.body[2]===4)&&!(pending&&pending.body[2]===4))slope=d[5];
@@ -275,6 +283,7 @@ function onData(e){
     kcalTick(d[5]);
     if(prof.wt)last.kcal=Math.round(kc);
     $('cal').textContent=last.kcal;$('stp').textContent=d[12]*256+d[13];
+    if(prog&&state>=3&&state<=6)prog.snap={...last}; // ลู่อาจล้างเวลา/ระยะเป็น 0 ทันทีที่หยุด
     if(d[14]>0)onHR(d[14],'grip');
     if(cur>MAX+5){warn('ความเร็วเกิน '+MAX/10+' กม./ชม. — สั่งหยุดแล้ว');STOP()}
   }
@@ -316,6 +325,8 @@ const HMAX=100;
 const LAB={wf:'เดินเร็ว',w:'เดินพัก',r:'วิ่ง',hr:'คุมชีพจร'},COL={wf:'var(--acc)',w:'var(--walk)',r:'var(--run)',hr:'#b98cff'};
 let done=store.get('tm_done',[]),hist=normHist(store.get('tm_hist',[])),prog=null,sess,ac,ptimer;
 
+// เพิ่ม/เอาออกทีละครั้งจากข้อมูลล่าสุดในเครื่อง — ความคืบหน้าที่เพิ่งซิงก์มาจากเครื่องอื่นจะไม่ถูกลบ
+function setDone(k,on){const a=store.get('tm_done',[]);done=(Array.isArray(a)?a:[]).filter(x=>x!==k);if(on)done.push(k);store.set('tm_done',done)}
 const clampV=(v,d)=>{v=Math.round((+v||d)*10);return Math.min(MAX,Math.max(MIN,v))};
 function speeds(){return{wf:clampV($('vwf').value,5),w:clampV($('vw').value,4.5),r:clampV($('vr').value,6.5)}}
 function fillSel(){
@@ -335,7 +346,7 @@ function drawC25(){
   $('c25mark').textContent=done.includes(c.key)?'ทำเครื่องหมาย: ยังไม่ได้ทำ':'ทำเครื่องหมาย: ทำแล้ว';
 }
 function showInfo(){
-  const p=curProg();store.set('tm_sel',$('psel').value);
+  const p=curProg();
   const isC=$('psel').value==='c25k';
   $('pname').textContent=isC?`${p.name} · ทำแล้ว ${C25P.filter(x=>done.includes(x.key)).length}/27 ครั้ง`:p.name;
   $('custom').hidden=p.key!=='custom';$('walkdur').hidden=p.key!=='walk';$('c25box').hidden=!isC;
@@ -345,9 +356,10 @@ function showInfo(){
   if(p.key==='hr'){const z=zone();$('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที · วอร์ม 5 · คุมชีพจร ${Math.round(segs[1].sec/60)} นาที (${z.lo}–${z.hi}) · คูลดาวน์ 5`;return}
   $('pinfo').textContent=`รวม ${Math.round(tot/60)} นาที`+(run?` · วิ่ง ${Math.round(run/60)} นาที`:'')+(p.def?`\n${c25desc(p.def)}`:'');
 }
-['psel','cw','cr','cwk','cn','cc','wd'].forEach(i=>$(i).addEventListener('input',showInfo));
-const sv=store.get('tm_speed',null);if(sv){$('vwf').value=sv.wf;$('vw').value=sv.w;$('vr').value=sv.r}
-['vwf','vw','vr'].forEach(i=>$(i).addEventListener('change',()=>{const v=+$(i).value;$(i).value=Math.min(MAX/10,Math.max(1,Math.round(v*2)/2)||1);store.set('tm_speed',{wf:$('vwf').value,w:$('vw').value,r:$('vr').value})}));
+const CUST=['wd','cw','cr','cwk','cn','cc'];
+$('psel').addEventListener('input',()=>{store.set('tm_sel',$('psel').value);showInfo()});
+CUST.forEach(i=>$(i).addEventListener('input',()=>{if($(i).value!=='')saveField('tm_cust',i);showInfo()}));
+['vwf','vw','vr'].forEach(i=>$(i).addEventListener('change',()=>{const v=+$(i).value;$(i).value=Math.min(MAX/10,Math.max(1,Math.round(v*2)/2)||1);saveField('tm_speed',{vwf:'wf',vw:'w',vr:'r'}[i],i)}));
 
 
 // ===== ชีพจร =====
@@ -397,8 +409,9 @@ function showProf(){
   const w=wlog.slice(-3).reverse();
   $('wlog').textContent=w.length?'น้ำหนักที่บันทึก: '+w.map((x,i)=>{const prev=wlog[wlog.length-2-i];const df=prev?Math.round((x[1]-prev[1])*10)/10:null;return `${x[1]} กก. (${fmtD(new Date(x[0]))}${df!==null&&df!==0?`, ${df>0?'+':''}${df}`:''})`}).join(' · '):'';
 }
-function saveProf(){
-  prof={bday:$('bday').value,sex:$('sex').value,wt:$('wt').value,spct:prof.spct};store.set('tm_prof',prof);
+function saveProf(k,spct){ // บันทึกเฉพาะช่องที่แก้
+  const p=store.get('tm_prof',{});
+  prof={bday:p.bday||'',sex:p.sex||'',wt:p.wt||'',spct:spct||(okTab(p.spct)?p.spct:prof.spct)};if(k)prof[k]=$(k).value;store.set('tm_prof',prof);
   showProf();showZone();showInfo();
 }
 $('bday').value=prof.bday||'';$('sex').value=prof.sex||'';$('wt').value=prof.wt||'';
@@ -408,21 +421,22 @@ fillSgrid();
 SPCT_DEF.forEach((_,i)=>$('sp'+i).addEventListener('change',()=>{
   const v=Math.round(+$('sp'+i).value*10)/10;
   if($('sp'+i).value.trim()===''||!(v>=0&&v<=45)){$('sp'+i).value=prof.spct[i];return}
-  $('sp'+i).value=v;prof.spct[i]=v;saveProf();$('slp').textContent=slpTxt(+$('slp').dataset.lv||0);
+  $('sp'+i).value=v;const q=store.get('tm_prof',{}).spct,sp=(okTab(q)?q:prof.spct).slice();sp[i]=v;saveProf(null,sp);$('slp').textContent=slpTxt(+$('slp').dataset.lv||0);
 }));
-$('sreset').onclick=()=>{prof.spct=SPCT_DEF.slice();fillSgrid();saveProf();$('slp').textContent=slpTxt(+$('slp').dataset.lv||0)};
+$('sreset').onclick=()=>{saveProf(null,SPCT_DEF.slice());fillSgrid();$('slp').textContent=slpTxt(+$('slp').dataset.lv||0)};
 $('bday').max=(()=>{const t=today();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`})();
-['bday','sex'].forEach(k=>$(k).addEventListener('change',saveProf));
+['bday','sex'].forEach(k=>$(k).addEventListener('change',()=>saveProf(k)));
 $('wt').addEventListener('change',()=>{
-  if($('wt').value.trim()===''){saveProf();return}
+  if($('wt').value.trim()===''){saveProf('wt');return}
   const v=Math.round(+$('wt').value*10)/10;
   if(!(v>=25&&v<=250)){$('wt').value=prof.wt||'';return}
   $('wt').value=v;
+  wlog=store.get('tm_wlog',[]);
   const t=today().getTime(),lastW=wlog[wlog.length-1];
   if(lastW&&lastW[0]===t)lastW[1]=v;else if(!lastW||lastW[1]!==v)wlog.push([t,v]);
-  wlog=wlog.slice(-365);store.set('tm_wlog',wlog);saveProf();
+  wlog=wlog.slice(-365);store.set('tm_wlog',wlog);saveProf('wt');
 });
-// v13: ถอดโหมดคุมด้วยความชันออก (ลู่เครื่องนี้ชันจริงสูงสุด ~1.3% ไม่พอดันชีพจร) ค่า hmode/himax เดิมใน tm_hr ถูกเมิน
+// v13: ถอดโหมดคุมด้วยความชันออก (ลู่เครื่องนี้ชันจริงสูงสุด ~3.5% ไม่พอดันชีพจร) ค่า hmode/himax เดิมใน tm_hr ถูกเมิน
 const HRSET=['age','hmax','hdur','zlo','zhi','zcap','hsmin','hsmax'];
 const hs=store.get('tm_hr',null);if(hs)HRSET.forEach(k=>{if(hs[k]!==undefined)$(k).value=hs[k]});
 function zone(){
@@ -438,9 +452,9 @@ function showZone(){
   const how=$('hmax').value?'กรอกเอง':$('sex').value==='f'?'สูตรผู้หญิง 206 − 0.88×อายุ':$('sex').value==='m'?'สูตรผู้ชาย 220 − อายุ':'220 − อายุ (ยังไม่ระบุเพศ)';
   $('zinfo').textContent=isHR?`ชีพจรสูงสุด ${z.mx} (${how}) · โซนเป้าหมาย ${z.lo}–${z.hi} ครั้ง/นาที · ลดเหลือเดินทันทีเมื่อถึง ${z.cap}`
     :`ชีพจรสูงสุด ${z.mx} (${how}) · ถ้าชีพจรถึง ${z.cap} จะเปลี่ยนเป็นเดินพักทันที แล้วกลับไปทำตามโปรแกรมต่อเมื่อชีพจรลงมาไม่เกิน ${z.hi} (อย่างน้อย 30 วินาที)`;
-  const o={};HRSET.forEach(k=>o[k]=$(k).value);store.set('tm_hr',o);
 }
-HRSET.forEach(k=>$(k).addEventListener('input',()=>{showZone();showInfo()}));
+const saveField=(key,k,id=k)=>{const o={...(store.get(key,null)||{})};o[k]=$(id).value;store.set(key,o)};
+HRSET.forEach(k=>$(k).addEventListener('input',()=>{saveField('tm_hr',k);showZone();showInfo()}));
 const hrOK=()=>hrNow>0&&Date.now()-hrT<15000;
 function hrAvg(sec=10){const t=Date.now()-sec*1000,a=hrS.filter(x=>x[0]>=t);return a.length?Math.round(a.reduce((s,x)=>s+x[1],0)/a.length):hrNow}
 function onHR(b,src){
@@ -539,7 +553,8 @@ function startProgram(){
   sess=speeds();
   {const z=zone();sess.hr=Math.max(z.smin,Math.min(z.smax,sess.wf))}
   ctl=null;
-  prog={key:p.key,name:p.name,segs:p.build(),i:0,started:false,elapsed:0,acc:0,lastT:0,hrSum:0,hrN:0,inz:0};
+  prog={key:p.key,name:p.name,segs:p.build(),i:0,started:false,elapsed:0,acc:0,lastT:0,hrSum:0,hrN:0,inz:0,halt:0,
+    base:(state>=3&&state<=5)||state===65?{...last}:{sec:0,dist:0,kcal:0}};
   prog.total=prog.segs.reduce((a,s)=>a+s.sec,0);prog.left=prog.segs[0].sec;
   warn('');log('เริ่มโปรแกรม: '+p.name);
   if(!(state===3||state===4))START();render();$('seg').hidden=false;$('pgo').textContent='กำลังเดินโปรแกรม';$('pgo').disabled=true;$('psel').disabled=true;
@@ -556,6 +571,12 @@ function progTick(){
   const now=Date.now(),dt=prog&&prog.lastT?(now-prog.lastT)/1000:0;
   if(prog)prog.lastT=now;
   if(!prog)return;
+  if(state===2)prog.cd=true;
+  if((prog.started||prog.cd)&&(state===8||state===0||state===10)){ // หยุดที่ตัวเครื่อง/รีโมต
+    if(++prog.halt>=2){warn('ลู่วิ่งถูกหยุดที่ตัวเครื่อง — จบโปรแกรมแล้ว'+(prog.started?' และบันทึกประวัติแล้ว':''));endProgram(false)}
+    return;
+  }
+  prog.halt=0;
   if(!(state===3||state===4)){if(prog.started)prog.paused=true;return}
   if(!prog.started){prog.started=true;applySeg();beep(1);return}
   if(prog.paused){prog.paused=false;prog.acc=0;if(ctl)ctl.next=now+30000}
@@ -585,14 +606,17 @@ function render(){
 function endProgram(ok){
   if(!prog)return;
   clearInterval(ptimer);
-  if(ok){STOPCMD();beep(3,1040);if(prog.key.startsWith('c25k-')){if(!done.includes(prog.key)){done.push(prog.key);store.set('tm_done',done)}c25sel=null;store.set('tm_c25k',null)}}
+  if(ok){STOPCMD();beep(3,1040);if(prog.key.startsWith('c25k-')){setDone(prog.key,true);c25sel=null;store.set('tm_c25k',null)}}
   if(prog.started){
-    hist.unshift({t:Date.now(),d:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),n:prog.name,ok,sec:last.sec,dist:last.dist,kcal:last.kcal,hr:prog.hrN?Math.round(prog.hrSum/prog.hrN):0,inz:prog.key==='hr'?prog.inz:0,g:prog.guards||0,wt:prof.wt?+prof.wt:0});
+    const e=prog.snap||last,b=e.sec<prog.base.sec?{sec:0,dist:0,kcal:0}:prog.base,dif=k=>Math.max(0,e[k]-b[k]);
+    hist=normHist(store.get('tm_hist',[]));
+    hist.unshift({t:Date.now(),d:new Date().toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'}),n:prog.name,ok,sec:dif('sec'),dist:dif('dist'),kcal:dif('kcal'),hr:prog.hrN?Math.round(prog.hrSum/prog.hrN):0,inz:prog.key==='hr'?prog.inz:0,g:prog.guards||0,wt:prof.wt?+prof.wt:0});
     hist=hist.slice(0,HMAX);store.set('tm_hist',hist);
   }
   log((ok?'จบโปรแกรม: ':'หยุดโปรแกรม: ')+prog.name);
   prog=null;ctl=null;$('seg').hidden=true;$('pgo').textContent='▶ โปรแกรม';$('pgo').disabled=!(dev&&dev.gatt.connected);$('psel').disabled=false;
-  fillSel();showHist();
+  updatePP();
+  if(stale){stale=false;loadUser()}else{fillSel();showHist()}
 }
 function showHist(){
   $('hist').innerHTML=hist.length?hist.map(h=>`<div>${h.ok?'✓':'✗'} ${esc(h.d)} · ${esc(h.n)}<br>${mmss(h.sec)} · ${h.dist} ม. · ${h.kcal} kcal${h.hr?` · ♥ เฉลี่ย ${h.hr}`:''}${h.inz?` · ในโซน ${mmss(h.inz)}`:''}${h.g?` · พักชีพจร ${h.g} ครั้ง`:''}${h.wt?` · ${h.wt} กก.`:''}</div>`).join(''):'ยังไม่มี';
@@ -609,10 +633,11 @@ function updatePP(){
   if(state===65||state===5)b.textContent='▶ ต่อ';
   else if(state>=2&&state<=4)b.textContent='❚❚ พัก';
   else b.textContent='▶ เริ่ม';
+  $('stop2').hidden=!running();
 }
 function onPP(){
   warn('');
-  if(state===65){const s=prog&&prog.segs[prog.i],t=s?(prog.guard&&s.t!=='hr'?guardV(s):sess[s.t]):(target||MIN);queueCmd('RESUME',[3,3,1,t,slope])}
+  if(state===65){const s=prog&&prog.segs[prog.i],t=s?(prog.guard&&s.t!=='hr'?guardV(s):sess[s.t]):(target||MIN);target=t;setT=Date.now();queueCmd('RESUME',[3,3,1,t,slope])}
   else if(state>=2&&state<=4)PAUSE();
   else if(state!==5)START();
 }
@@ -675,7 +700,7 @@ $('hrb').onclick=()=>{if(hrDev&&hrDev.gatt.connected)$('sheet').hidden=false;els
 $('hrconn').onclick=connectHR;
 $('close').onclick=()=>{$('sheet').hidden=true};
 $('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').hidden=true};
-$('stop').onclick=STOP;
+$('stop').onclick=STOP;$('stop2').onclick=STOP;
 $('pgo').onclick=()=>{if(prog)return;startProgram()};
 $('pp').onclick=onPP;
 $('up').onclick=()=>bump(5);
@@ -686,21 +711,39 @@ $('sdn').onclick=()=>setSlope(slope-1);
 function openSet(){
   const k=$('psel').value;$('sheet').hidden=false;
   const pn=$('panel'),h=$(k==='hr'?'hrh':'progh');
-  pn.scrollTop=(k==='hr'||k==='custom'||k==='walk'||k==='c25k')?h.getBoundingClientRect().top-pn.getBoundingClientRect().top+pn.scrollTop-8:0;
+  pn.scrollTop=(k==='hr'||k==='custom'||k==='walk'||k==='c25k')?h.getBoundingClientRect().top-pn.getBoundingClientRect().top+pn.scrollTop-document.querySelector('.shd').offsetHeight-8:0;
 }
 $('pset').onclick=openSet;
 $('psel').addEventListener('change',()=>{const k=$('psel').value;if(k==='custom'||k==='walk'||k==='hr'||k==='c25k')openSet()});
 $('c25grid').onclick=e=>{const b=e.target.closest('button');if(!b||prog)return;c25sel=b.dataset.k;store.set('tm_c25k',c25sel);fillSel()};
-$('c25mark').onclick=()=>{if(prog)return;const k=c25cur().key,i=done.indexOf(k);if(i>=0)done.splice(i,1);else done.push(k);store.set('tm_done',done);c25sel=k;store.set('tm_c25k',k);fillSel()};
-document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&dev&&dev.gatt.connected){try{if(navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}}if(document.hidden&&chC&&state>=2&&state<=6){sendCmd(new Uint8Array([3,1,3,nextSeq()]));log('ออกจากหน้าจอ → STOP');if(prog)endProgram(false)}});
+$('c25mark').onclick=()=>{if(prog)return;const k=c25cur().key;setDone(k,!done.includes(k));c25sel=k;store.set('tm_c25k',k);fillSel()};
+// ปิดจอ/สลับแอป: ยกเลิกคำสั่งที่ค้าง (รวม START ที่ยังไม่ตอบรับ) แล้วส่ง STOP ทันที 3 ครั้ง + ส่งซ้ำจนลู่ตอบรับ
+function hideStop(){
+  if(!(chC&&dev&&dev.gatt.connected))return;
+  const starting=[pending,...queue].some(c=>isSpd(c)&&c.body[2]===1);
+  if(!((state>=2&&state<=6)||starting||(prog&&state!==65)))return;
+  hideT=Date.now()+15000;STOPCMD();onTick();
+  if(pending)for(let i=0;i<2;i++)sendCmd(pending.bytes);
+  log('ออกจากหน้าจอ → STOP');if(prog)endProgram(false);
+}
+document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&dev&&dev.gatt.connected){try{if(navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}}if(document.hidden)hideStop()});
 
 // ===== หลายผู้ใช้ + ซิงก์ Google Sheet + ไฟล์สำรอง (v16) =====
+let stale=false; // มีข้อมูลใหม่จากซิงก์ รอโหลดขึ้นหน้าจอ (ระหว่างโปรแกรมหรือกำลังพิมพ์)
+const typing=()=>{const e=document.activeElement;return !!e&&e.tagName==='INPUT'&&$('panel').contains(e)&&!['surl','stok','unew','sfile'].includes(e.id)};
+function refresh(){
+  if(!prog&&!typing()){loadUser();return}
+  stale=true;wlog=store.get('tm_wlog',[]);hist=normHist(store.get('tm_hist',[]));done=store.get('tm_done',[]);c25sel=store.get('tm_c25k',null);
+}
+$('panel').addEventListener('focusout',()=>setTimeout(()=>{if(stale)refresh()},0));
 function loadUser(){
+  stale=false;
   prof=store.get('tm_prof',{bday:'',sex:'',wt:''});normProf();wlog=store.get('tm_wlog',[]);
   hist=normHist(store.get('tm_hist',[]));done=store.get('tm_done',[]);c25sel=store.get('tm_c25k',null);
   $('bday').value=prof.bday||'';$('sex').value=prof.sex||'';$('wt').value=prof.wt||'';fillSgrid();
   const hs=store.get('tm_hr',null)||{};HRSET.forEach(k=>$(k).value=hs[k]!==undefined?hs[k]:DEFV[k]);
   const sv=store.get('tm_speed',null)||{};$('vwf').value=sv.wf??DEFV.vwf;$('vw').value=sv.w??DEFV.vw;$('vr').value=sv.r??DEFV.vr;
+  const cu=store.get('tm_cust',null)||{};CUST.forEach(k=>$(k).value=cu[k]??DEFV[k]);
   renderUsers();showProf();showZone();fillSel();showHist();
 }
 function renderUsers(){
@@ -738,13 +781,13 @@ function cleanState(s){
   s=obj(s)||{};
   return{prof:obj(s.prof),wlog:(Array.isArray(s.wlog)?s.wlog:[]).filter(x=>Array.isArray(x)&&Number.isFinite(+x[0])&&Number.isFinite(+x[1])),
     hist:normHist(s.hist),done:(Array.isArray(s.done)?s.done:[]).filter(x=>typeof x==='string'),donet:obj(s.donet)||{},
-    c25k:typeof s.c25k==='string'?s.c25k:null,hr:obj(s.hr),speed:obj(s.speed),sel:typeof s.sel==='string'?s.sel:null,meta:obj(s.meta)||{}};
+    c25k:typeof s.c25k==='string'?s.c25k:null,hr:obj(s.hr),speed:obj(s.speed),cust:obj(s.cust),sel:typeof s.sel==='string'?s.sel:null,meta:obj(s.meta)||{}};
 }
 // รวมข้อมูลของผู้ใช้คนเดียวจาก 2 ที่ (a = ในเครื่อง, b = เซิร์ฟเวอร์/ไฟล์): ประวัติ/น้ำหนัก/C25K รวมกัน, ค่าตั้งใช้ค่าที่แก้ล่าสุด (เวลาเท่ากันใช้ของ b)
 function mergeState(a,b){
   a=cleanState(a);b=cleanState(b);
   const ma=a.meta,mb=b.meta,r={meta:{}};
-  for(const f of ['prof','hr','speed','sel','c25k']){const ta=+ma[f]||0,tb=+mb[f]||0;r[f]=(b[f]!=null&&(tb>=ta||a[f]==null))?b[f]:a[f];r.meta[f]=Math.max(ta,tb)}
+  for(const f of ['prof','hr','speed','cust','sel','c25k']){const ta=+ma[f]||0,tb=+mb[f]||0;r[f]=f==='c25k'&&ta!==tb?(tb>ta?b[f]:a[f]):(b[f]!=null&&(tb>=ta||a[f]==null))?b[f]:a[f];r.meta[f]=Math.max(ta,tb)}
   const wa=+ma.wlog||0,wb=+mb.wlog||0,W=new Map(),[lo,hi]=wb>=wa?[a,b]:[b,a];
   [...lo.wlog,...hi.wlog].forEach(x=>W.set(+x[0],[+x[0],+x[1]]));
   r.wlog=[...W.values()].sort((x,y)=>x[0]-y[0]).slice(-365);r.meta.wlog=Math.max(wa,wb);
@@ -756,7 +799,7 @@ function mergeState(a,b){
   return r;
 }
 function userState(u){const s={};for(const f in SKEY)s[f]=raw.get(SKEY[f]+'@'+u,null);return s}
-function putUserState(u,s){for(const f in SKEY)if(s[f]!==null&&s[f]!==undefined)raw.set(SKEY[f]+'@'+u,s[f])}
+function putUserState(u,s){for(const f in SKEY){const k=SKEY[f]+'@'+u;if(s[f]===null)raw.del(k);else if(s[f]!==undefined)raw.set(k,s[f])}}
 const diff=(a,b)=>Object.keys(SKEY).some(f=>JSON.stringify(a[f]??null)!==JSON.stringify(b[f]??null));
 const sst=t=>{$('sst').textContent=t};
 async function api(body){
@@ -775,9 +818,8 @@ async function syncNow(manual){
   if(running()){if(manual)sst('จะซิงก์ให้หลังลู่วิ่งหยุด');return}
   if(syncBusy)return;syncBusy=true;sst('กำลังซิงก์…');
   try{
-    let changedCur=false;
     for(let round=0;;round++){
-      const p=await api({op:'pull'}),R=obj(p.users)||{},out={};
+      const p=await api({op:'pull'}),R=obj(p.users)||{},out={};let changedCur=false;
       const names=[...new Set([...users,...Object.keys(R).filter(validName)])];
       for(const u of names){
         const loc=users.includes(u)?userState(u):null,rem=R[u]&&R[u].s?R[u].s:null,m=mergeState(loc,rem);
@@ -785,13 +827,14 @@ async function syncNow(manual){
         if(!rem||diff(rem,m))out[u]={rev:R[u]?+R[u].rev||0:0,s:m};
       }
       users=names;raw.set('tm_users',users);
+      if(changedCur)refresh(); // ก่อนส่งขึ้น: ถ้าส่งไม่สำเร็จ หน้าจอก็ยังตรงกับข้อมูลในเครื่อง
       if(!Object.keys(out).length)break;
       const q=await api({op:'push',device:DEVICE,users:out});
       if(!(q.conflicts||[]).length)break;
       if(round>=2)throw new Error('มีอีกเครื่องกำลังซิงก์ ลองใหม่อีกครั้ง');
     }
     SYNC.dirty=false;SYNC.last=Date.now();raw.set('tm_sync',SYNC);
-    if(changedCur&&!running())loadUser();else renderUsers();
+    renderUsers();
     sst('ซิงก์แล้ว '+new Date(SYNC.last).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'})+' · ผู้ใช้ '+users.length+' คน');
     log('ซิงก์สำเร็จ ('+DEVICE+')');
   }catch(e){sst('ซิงก์ไม่สำเร็จ: '+e.message+' — ข้อมูลในเครื่องยังอยู่ครบ จะลองใหม่ครั้งหน้า');log('ซิงก์ไม่สำเร็จ: '+e.message)}
@@ -839,4 +882,3 @@ loadUser();setupSync();
 </script>
 </body>
 </html>
-
